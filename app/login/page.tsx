@@ -13,9 +13,11 @@ function safeNext(value: string | string[] | undefined) {
   return v && v.startsWith('/') && !v.startsWith('//') && !v.startsWith('/login') ? v : '/';
 }
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
-  const { next } = await searchParams;
+export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string | string[]; expired?: string | string[] }> }) {
+  const { next, expired } = await searchParams;
   const destination = safeNext(next);
-  if (await getOwnerSession()) redirect(destination);
-  return <LoginForm next={destination} />;
+  const isExpired = (Array.isArray(expired) ? expired[0] : expired) === '1';
+  // sesi kedaluwarsa/dicabut: jangan langsung redirect balik ke dashboard (bisa berputar)
+  if (!isExpired && await getOwnerSession()) redirect(destination);
+  return <LoginForm next={destination} expired={isExpired} />;
 }
