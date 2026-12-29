@@ -90,12 +90,17 @@ export type IngredientInput = {
 
 export type StockAdjustInput = { id: string; qty: number; reason: string };
 
+export type RecipeItem = { product_id: string; ingredient_id: string; qty: number };
+
+export type RecipeItemInput = { ingredientId: string; qty: number };
+
 export type ProductInput = {
   id?: string;
   name: string;
   sku: string;
   categoryId: string | null;
   price: number;
+  imageUrl: string;
 };
 
 export type CategoryInput = { id?: string; name: string };

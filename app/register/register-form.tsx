@@ -88,7 +88,7 @@ export default function RegisterForm() {
             disabled={submitting}
             aria-invalid={invalid}
             aria-describedby={invalid ? 'register-error' : undefined}
-            className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-slate-50 disabled:text-slate-500"
+            className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-surface px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-slate-50 disabled:text-slate-500"
           />
         </div>
 
@@ -107,7 +107,7 @@ export default function RegisterForm() {
             disabled={submitting}
             aria-invalid={invalid}
             aria-describedby={invalid ? 'register-error' : undefined}
-            className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-slate-50 disabled:text-slate-500"
+            className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-surface px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-slate-50 disabled:text-slate-500"
           />
         </div>
 
@@ -125,7 +125,7 @@ export default function RegisterForm() {
               disabled={submitting}
               aria-invalid={invalid}
               aria-describedby={invalid ? 'register-error' : undefined}
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-3 pr-10 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-slate-50 disabled:text-slate-500"
+              className="h-10 w-full rounded-lg border border-slate-200 bg-surface pl-3 pr-10 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-slate-50 disabled:text-slate-500"
             />
             <button
               type="button"
@@ -152,7 +152,7 @@ export default function RegisterForm() {
             disabled={submitting}
             aria-invalid={invalid}
             aria-describedby={invalid ? 'register-error' : undefined}
-            className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-slate-50 disabled:text-slate-500"
+            className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-surface px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-slate-50 disabled:text-slate-500"
           />
         </div>
 

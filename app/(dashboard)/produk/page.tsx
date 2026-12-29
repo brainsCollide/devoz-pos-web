@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import type { Category, ModifierGroup, Product, ProductGroup } from '../../../lib/dashboard-types';
+import type { Category, Ingredient, ModifierGroup, Product, ProductGroup, RecipeItem } from '../../../lib/dashboard-types';
 import { ownerApi } from '../../../lib/server-api';
 import ProductsView from './products-view';
 
@@ -9,11 +9,13 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const [products, categories, modifierGroups, productGroups] = await Promise.all([
+  const [products, categories, modifierGroups, productGroups, ingredients, recipes] = await Promise.all([
     ownerApi<Product[]>('products'),
     ownerApi<Category[]>('categories'),
     ownerApi<ModifierGroup[]>('modifier-groups'),
     ownerApi<ProductGroup[]>('product-groups'),
+    ownerApi<Ingredient[]>('ingredients'),
+    ownerApi<RecipeItem[]>('recipes'),
   ]);
   return (
     <ProductsView
@@ -21,6 +23,8 @@ export default async function Page() {
       categories={categories}
       modifierGroups={modifierGroups}
       productGroups={productGroups}
+      ingredients={ingredients}
+      recipes={recipes}
     />
   );
 }

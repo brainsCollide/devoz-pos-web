@@ -32,7 +32,7 @@ export default function Modal({
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
-      className="m-auto w-[min(92vw,28rem)] rounded-lg border border-slate-200 bg-white p-0 text-slate-800 shadow-xl backdrop:bg-slate-900/40"
+      className="m-auto w-[min(92vw,28rem)] rounded-lg border border-slate-200 bg-surface p-0 text-slate-800 shadow-xl backdrop:bg-black/50"
     >
       <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
         <h2 className="text-sm font-bold">{title}</h2>

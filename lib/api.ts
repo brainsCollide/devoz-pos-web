@@ -174,6 +174,9 @@ async function route(method: string, path: string[], s: Session | null, body: an
     if (a === 'product-groups' && method === 'GET') {
       return q('select product_id,group_id from product_groups');
     }
+    if (a === 'recipes' && method === 'GET' && !id) {
+      return q('select product_id, ingredient_id, qty from recipes');
+    }
     if (a === 'orders' && method === 'GET' && id === 'recent') {
       return recentOrders(q, {
         outletId: parseOutlet(url.searchParams.get('outlet_id')),

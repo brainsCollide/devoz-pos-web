@@ -30,6 +30,9 @@ Kirim ops berurutan; yang gagal tetap di antrean.
 `cash.in`/`cash.out` memakai `data {id, shiftId, amount, reason, at}`; nominal bilangan bulat positif, alasan wajib
 (maks. 200 karakter), dan hanya diterima untuk shift outlet perangkat yang masih berjalan (shift ditutup → gagal).
 `cash.in` menambah kas laci, `cash.out` mengurangi kas laci (mis. belanja mendadak atau setoran).
+`order.create` menerima `orderType` (`dine_in` bawaan, atau `takeaway`; takeaway tidak boleh memakai `tableId`).
+`discount` > 0 wajib menyertakan `discountApprovedBy` berisi id karyawan aktif berperan owner; tanpa itu op gagal.
+Server mencatat `device_id` perangkat pengirim pada order, shift, pembayaran, dan mutasi kas.
 
 ## Dashboard (app/)
 Daftar owner baru (`/register`), Login owner (`/login`), Ringkasan, Produk & Kategori, Varian & Tambahan, Stok Bahan, Meja, Karyawan, Laporan (penjualan harian & rekap shift), Pengaturan (outlet, pajak, struk, perangkat).
@@ -41,7 +44,10 @@ Membutuhkan `DATABASE_URL` dan `AUTH_SECRET` di environment.
 Sudah tersambung ke API:
 - Pengaturan Outlet: nama outlet, pajak & service charge, pembulatan, footer struk, serta perangkat POS (token perangkat hanya tampil sekali saat dibuat; `PUT /outlets/:id`, `GET/POST/DELETE /devices`).
 - Produk & Kategori: tambah/ubah/nonaktifkan produk dan kategori, filter kategori, pencarian, paginasi.
-  Form produk bisa menautkan grup varian/tambahan, dan tabel produk menampilkan badge grup yang dipakai.
+  Form produk bisa menautkan grup varian/tambahan dan mengisi URL gambar produk (`image_url`), dan tabel produk menampilkan badge grup yang dipakai.
+  Tombol resep per produk (`GET/PUT /products/:id/recipe`) mengatur jumlah bahan yang dipotong otomatis saat menu terjual;
+  daftar resep semua produk dibaca lewat `GET /recipes`.
+- Tema: mode terang/gelap diganti lewat tombol di header; pilihan tersimpan di perangkat dan mengikuti tema sistem bila belum dipilih.
 - Varian & Tambahan (`/varian`): buat/ubah/nonaktifkan grup pilihan sebagai varian (wajib tepat 1) atau
   tambahan (opsional, maks. 1–20 pilihan), kelola pilihan tiap grup beserta harga tambahannya
   (nama, harga bulat ≥ 0, aktif/nonaktif), filter jenis, pencarian, paginasi, serta lihat berapa produk memakai tiap grup.
