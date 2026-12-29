@@ -1,16 +1,28 @@
 'use client';
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Badge, Icon, Item, PageHeader, Stats, Table } from '../../../components/ui';
-import type { Category, Product } from '../../../lib/dashboard-types';
+import type { Category, ModifierGroup, Product, ProductGroup } from '../../../lib/dashboard-types';
 import { formatRupiah } from '../../../lib/format';
+import { groupKind } from '../../../lib/modifiers';
 import { setProductActive } from './actions';
 import CategoryManager from './category-manager';
 import ProductForm from './product-form';
 
 const PAGE_SIZE = 10;
 
-export default function ProductsView({ products, categories }: { products: Product[]; categories: Category[] }) {
+export default function ProductsView({
+  products,
+  categories,
+  modifierGroups,
+  productGroups,
+}: {
+  products: Product[];
+  categories: Category[];
+  modifierGroups: ModifierGroup[];
+  productGroups: ProductGroup[];
+}) {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -21,6 +33,16 @@ export default function ProductsView({ products, categories }: { products: Produ
   const [error, setError] = useState('');
 
   const categoryName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
+  const groupById = useMemo(() => new Map(modifierGroups.map((g) => [g.id, g])), [modifierGroups]);
+  const groupIdsByProduct = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const pg of productGroups) {
+      const list = map.get(pg.product_id) ?? [];
+      list.push(pg.group_id);
+      map.set(pg.product_id, list);
+    }
+    return map;
+  }, [productGroups]);
   const activeCount = products.filter((p) => p.active).length;
   const inactiveCount = products.length - activeCount;
   const activeCategoryCount = categories.filter((c) => c.active).length;
@@ -57,6 +79,9 @@ export default function ProductsView({ products, categories }: { products: Produ
   return (
     <>
       <PageHeader title="Produk & Kategori" desc="Kelola katalog, harga, dan kategori produk.">
+        <Link href="/varian" className="btn-outline">
+          <Icon name="tune" />Varian & Tambahan
+        </Link>
         <button type="button" className="btn-outline" onClick={() => setCategoriesOpen(true)}>
           <Icon name="category" />Kelola Kategori
         </button>
@@ -118,32 +143,50 @@ export default function ProductsView({ products, categories }: { products: Produ
         ) : (
           <>
             <Table
-              head={['Produk', 'Kategori', 'Harga', 'Status', 'Aksi']}
-              rows={rows.map((p) => [
-                <Item key="produk" name={p.name} sub={p.sku ? `SKU: ${p.sku}` : 'Tanpa SKU'} />,
-                p.category_id ? categoryName.get(p.category_id) ?? '—' : '—',
-                formatRupiah(p.price),
-                <Badge key="status" tone={p.active ? 'green' : 'gray'}>{p.active ? 'Aktif' : 'Nonaktif'}</Badge>,
-                <div key="aksi" className="flex gap-1">
-                  <button
-                    type="button"
-                    aria-label={`Ubah ${p.name}`}
-                    onClick={() => setForm({ product: p })}
-                    className="grid h-7 w-7 place-items-center rounded text-slate-500 hover:bg-slate-100"
-                  >
-                    <Icon name="edit" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={p.active ? `Nonaktifkan ${p.name}` : `Aktifkan ${p.name}`}
-                    onClick={() => toggleActive(p)}
-                    disabled={busyId === p.id}
-                    className="grid h-7 w-7 place-items-center rounded text-slate-500 hover:bg-slate-100 disabled:opacity-50"
-                  >
-                    <Icon name={p.active ? 'delete' : 'restore'} />
-                  </button>
-                </div>,
-              ])}
+              head={['Produk', 'Kategori', 'Varian & Tambahan', 'Harga', 'Status', 'Aksi']}
+              rows={rows.map((p) => {
+                const linkedGroups = (groupIdsByProduct.get(p.id) ?? [])
+                  .map((id) => groupById.get(id))
+                  .filter((g): g is ModifierGroup => Boolean(g));
+                const shownGroups = linkedGroups.slice(0, 2);
+                return [
+                  <Item key="produk" name={p.name} sub={p.sku ? `SKU: ${p.sku}` : 'Tanpa SKU'} />,
+                  p.category_id ? categoryName.get(p.category_id) ?? '—' : '—',
+                  linkedGroups.length === 0
+                    ? <span key="pilihan" className="text-slate-400">—</span>
+                    : (
+                      <div key="pilihan" className="flex items-center gap-1" title={linkedGroups.map((g) => g.name).join(', ')}>
+                        {shownGroups.map((g) => (
+                          <Badge key={g.id} tone={groupKind(g) === 'variant' ? 'blue' : 'amber'}>{g.name}</Badge>
+                        ))}
+                        {linkedGroups.length > shownGroups.length && (
+                          <Badge tone="gray">+{linkedGroups.length - shownGroups.length}</Badge>
+                        )}
+                      </div>
+                    ),
+                  formatRupiah(p.price),
+                  <Badge key="status" tone={p.active ? 'green' : 'gray'}>{p.active ? 'Aktif' : 'Nonaktif'}</Badge>,
+                  <div key="aksi" className="flex gap-1">
+                    <button
+                      type="button"
+                      aria-label={`Ubah ${p.name}`}
+                      onClick={() => setForm({ product: p })}
+                      className="grid h-7 w-7 place-items-center rounded text-slate-500 hover:bg-slate-100"
+                    >
+                      <Icon name="edit" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={p.active ? `Nonaktifkan ${p.name}` : `Aktifkan ${p.name}`}
+                      onClick={() => toggleActive(p)}
+                      disabled={busyId === p.id}
+                      className="grid h-7 w-7 place-items-center rounded text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+                    >
+                      <Icon name={p.active ? 'delete' : 'restore'} />
+                    </button>
+                  </div>,
+                ];
+              })}
             />
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 p-3 text-xs text-slate-500">
               <span>Menampilkan {start + 1}–{Math.min(start + PAGE_SIZE, filtered.length)} dari {filtered.length} produk</span>
@@ -159,7 +202,15 @@ export default function ProductsView({ products, categories }: { products: Produ
         )}
       </section>
 
-      {form && <ProductForm product={form.product} categories={categories} onClose={() => setForm(null)} />}
+      {form && (
+        <ProductForm
+          product={form.product}
+          categories={categories}
+          groups={modifierGroups}
+          selectedGroupIds={form.product ? groupIdsByProduct.get(form.product.id) ?? [] : []}
+          onClose={() => setForm(null)}
+        />
+      )}
       {categoriesOpen && <CategoryManager categories={categories} onClose={() => setCategoriesOpen(false)} />}
     </>
   );

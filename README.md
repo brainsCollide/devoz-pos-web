@@ -8,8 +8,10 @@
 
 ## Endpoint (/api/v1, header `Authorization: Bearer <token>`)
 - POST auth/register {email,password,business} · auth/login
-- GET/POST categories, products, tables, ingredients, employees · PUT/DELETE {resource}/:id (DELETE = nonaktifkan)
+- GET/POST categories, products, tables, ingredients, employees, modifier-groups, modifiers · PUT/DELETE {resource}/:id (DELETE = nonaktifkan)
 - PUT products/:id/recipe {items:[{ingredient_id,qty}]} · POST ingredients/:id/adjust {qty,reason}
+- modifier-groups: {name, min_select, max_select} (varian = 1..1, tambahan = 0..N) · modifiers: {group_id, name, price}
+- PUT products/:id/groups {group_ids} (mengganti seluruh grup produk) · GET products/:id/groups · GET product-groups (semua tautan tenant)
 - GET outlets · PUT outlets/:id (service_bp/tax_bp: 1000 = 10%)
 - GET/POST devices {outlet_id,name} · DELETE devices/:id
 - GET reports/daily?date=YYYY-MM-DD[&outlet_id=] → {date, summary, hours, methods, top_products}
@@ -30,7 +32,7 @@ Kirim ops berurutan; yang gagal tetap di antrean.
 `cash.in` menambah kas laci, `cash.out` mengurangi kas laci (mis. belanja mendadak atau setoran).
 
 ## Dashboard (app/)
-Daftar owner baru (`/register`), Login owner (`/login`), Ringkasan, Menu (kategori, resep), Stok Bahan, Meja, Karyawan, Laporan (penjualan harian & rekap shift), Pengaturan (outlet, pajak, struk, perangkat).
+Daftar owner baru (`/register`), Login owner (`/login`), Ringkasan, Produk & Kategori, Varian & Tambahan, Stok Bahan, Meja, Karyawan, Laporan (penjualan harian & rekap shift), Pengaturan (outlet, pajak, struk, perangkat).
 Semua halaman dashboard ada di grup `app/(dashboard)/` dan dijaga oleh layout: tanpa sesi owner yang sah
 akan dialihkan ke `/login`. Login memakai `POST /api/v1/auth/login` lewat route handler `app/api/auth/login`;
 token disimpan di cookie `httpOnly` (`devoz_session`, 7 hari), dan `POST /api/auth/logout` menghapusnya.
@@ -39,6 +41,10 @@ Membutuhkan `DATABASE_URL` dan `AUTH_SECRET` di environment.
 Sudah tersambung ke API:
 - Pengaturan Outlet: nama outlet, pajak & service charge, pembulatan, footer struk, serta perangkat POS (token perangkat hanya tampil sekali saat dibuat; `PUT /outlets/:id`, `GET/POST/DELETE /devices`).
 - Produk & Kategori: tambah/ubah/nonaktifkan produk dan kategori, filter kategori, pencarian, paginasi.
+  Form produk bisa menautkan grup varian/tambahan, dan tabel produk menampilkan badge grup yang dipakai.
+- Varian & Tambahan (`/varian`): buat/ubah/nonaktifkan grup pilihan sebagai varian (wajib tepat 1) atau
+  tambahan (opsional, maks. 1–20 pilihan), kelola pilihan tiap grup beserta harga tambahannya
+  (nama, harga bulat ≥ 0, aktif/nonaktif), filter jenis, pencarian, paginasi, serta lihat berapa produk memakai tiap grup.
 - Laporan: penjualan harian & rekap shift dengan filter tanggal/outlet, plus export CSV di browser.
   Rekap shift menampilkan kas masuk/keluar per shift, kas seharusnya, selisih, serta rincian mutasi kas beserta alasannya.
 - Inventori Bahan: tambah/ubah/nonaktifkan bahan, filter status (menipis, habis, aman, nonaktif), pencarian,
@@ -60,7 +66,7 @@ perubahan data lewat server action (`actions.ts` di folder halaman) yang memvali
 
 ## Belum ada
 Tampilan persis Stitch, halaman daftar owner di dashboard (pendaftaran saat ini lewat `/register`),
-varian/tambahan, refund, upload gambar, pengaturan metode pembayaran dan langganan,
+resep per menu di dashboard, resep bahan per pilihan (modifier), refund, upload gambar, pengaturan metode pembayaran dan langganan,
 reset password, dark mode.
 
 ## Catatan keamanan

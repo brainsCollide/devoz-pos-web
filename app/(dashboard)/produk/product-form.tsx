@@ -2,27 +2,39 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Modal from '../../../components/Modal';
-import type { Category, Product } from '../../../lib/dashboard-types';
-import { saveProduct } from './actions';
+import type { Category, ModifierGroup, Product } from '../../../lib/dashboard-types';
+import { groupKindLabel, groupRuleText } from '../../../lib/modifiers';
+import { saveProduct, setProductGroups } from './actions';
 
 export default function ProductForm({
   product,
   categories,
+  groups,
+  selectedGroupIds,
   onClose,
 }: {
   product: Product | null;
   categories: Category[];
+  groups: ModifierGroup[];
+  selectedGroupIds: string[];
   onClose: () => void;
 }) {
   const router = useRouter();
+  const [productId, setProductId] = useState<string | undefined>(product?.id);
   const [name, setName] = useState(product?.name ?? '');
   const [sku, setSku] = useState(product?.sku ?? '');
   const [categoryId, setCategoryId] = useState(product?.category_id ?? '');
   const [price, setPrice] = useState(product ? String(product.price) : '');
+  const [groupIds, setGroupIds] = useState<string[]>(selectedGroupIds);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   const selectable = categories.filter((c) => c.active || c.id === product?.category_id);
+  const selectableGroups = groups.filter((g) => g.active || groupIds.includes(g.id));
+
+  function toggleGroup(id: string) {
+    setGroupIds((prev) => (prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id]));
+  }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -39,15 +51,24 @@ export default function ProductForm({
     }
     setSaving(true);
     const res = await saveProduct({
-      id: product?.id,
+      id: productId,
       name: name.trim(),
       sku: sku.trim(),
       categoryId: categoryId || null,
       price: priceValue,
     });
-    setSaving(false);
     if (!res.ok) {
+      setSaving(false);
       setError(res.error);
+      return;
+    }
+    // Simpan id agar percobaan ulang setelah gagal menautkan grup tidak membuat produk ganda.
+    setProductId(res.data.id);
+    const groupsRes = await setProductGroups(res.data.id, groupIds);
+    setSaving(false);
+    if (!groupsRes.ok) {
+      setError(`Produk sudah tersimpan, tetapi varian & tambahan gagal disimpan: ${groupsRes.error}`);
+      router.refresh();
       return;
     }
     onClose();
@@ -106,6 +127,36 @@ export default function ProductForm({
           </select>
           <span className="block text-[11px] text-slate-500">SKU harus unik per outlet. Kosongkan jika belum ada.</span>
         </label>
+
+        <fieldset className="space-y-1">
+          <legend className="text-xs font-semibold">Varian & Tambahan</legend>
+          {selectableGroups.length === 0 ? (
+            <p className="rounded-md border border-dashed border-slate-300 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
+              Belum ada grup pilihan. Buat grup di halaman Varian & Tambahan agar produk bisa punya varian atau tambahan.
+            </p>
+          ) : (
+            <>
+              <div className="max-h-36 space-y-1.5 overflow-y-auto rounded-md border border-slate-200 p-2">
+                {selectableGroups.map((g) => (
+                  <label key={g.id} className="flex cursor-pointer items-start gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-3.5 w-3.5 accent-primary"
+                      checked={groupIds.includes(g.id)}
+                      onChange={() => toggleGroup(g.id)}
+                    />
+                    <span>
+                      <span className="font-semibold">{g.name}</span>
+                      {!g.active && <span className="text-slate-400"> (nonaktif)</span>}
+                      <span className="block text-[11px] text-slate-500">{groupKindLabel(g)} · {groupRuleText(g)}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <span className="block text-[11px] text-slate-500">Pilihan untuk produk ini ditampilkan saat kasir menambahkan item.</span>
+            </>
+          )}
+        </fieldset>
 
         {error && (
           <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>
