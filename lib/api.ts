@@ -49,12 +49,16 @@ async function route(method: string, path: string[], s: Session | null, body: an
   const [a, id, sub] = path;
 
   if (method === 'POST' && a === 'auth' && id === 'register') {
-    need(body.email && body.password?.length >= 8 && body.business, 'email, password (min 8), business wajib');
+    const email = String(body.email ?? '').trim().toLowerCase();
+    const business = String(body.business ?? '').trim();
+    need(email && typeof body.password === 'string' && body.password.length >= 8 && business, 'email, password (min 8), business wajib');
     return tx(null, async (q) => {
-      const [t] = await q('insert into tenants(name) values($1) returning id', [body.business]);
-      const [u] = await q('insert into users(tenant_id,email,password_hash) values($1,$2,$3) returning id', [t.id, body.email.toLowerCase(), hash(body.password)]);
+      const [existing] = await q('select 1 from users where email=$1', [email]);
+      need(!existing, 'email sudah terdaftar', 409);
+      const [t] = await q('insert into tenants(name) values($1) returning id', [business]);
+      const [u] = await q('insert into users(tenant_id,email,password_hash) values($1,$2,$3) returning id', [t.id, email, hash(body.password)]);
       await q("select set_config('app.tenant',$1,true)", [t.id]);
-      await q('insert into outlets(tenant_id,name) values($1,$2)', [t.id, body.business]);
+      await q('insert into outlets(tenant_id,name) values($1,$2)', [t.id, business]);
       return { token: sign({ t: t.id, role: 'owner', u: u.id, v: 1 }, 7) };
     });
   }
