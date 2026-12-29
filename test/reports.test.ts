@@ -48,9 +48,9 @@ test('laporan harian dan rekap shift: total server, metode, selisih kas, isolasi
     }),
     op('payment.add', { id: id(), orderId: order1, shiftId: shift1, method: 'cash', amount: 20000, at }),
     op('payment.add', { id: id(), orderId: order1, shiftId: shift1, method: 'qris', amount: 26200, at }),
-    // order 2: diskon 5.000, harga termasuk pajak, satu item di-void
+    // order 2: diskon 5.000, harga termasuk pajak 10%, satu item di-void
     op('order.create', {
-      id: order2, employeeId: kasir.id, receiptNo: 'K1-2', serviceBp: 0, taxBp: 0, taxInclusive: true, roundTo: 1, discount: 5000, at,
+      id: order2, employeeId: kasir.id, receiptNo: 'K1-2', serviceBp: 0, taxBp: 1000, taxInclusive: true, roundTo: 1, discount: 5000, at,
       items: [
         { id: id(), productId: kopi.id, name: 'Kopi', price: 20000, qty: 1 },
         { id: id(), productId: roti.id, name: 'Roti', price: 15000, qty: 2 },
@@ -77,7 +77,7 @@ test('laporan harian dan rekap shift: total server, metode, selisih kas, isolasi
 
   const daily = (await call('GET', 'reports/daily?date=2026-12-27', owner)).body;
   assert.deepEqual(daily.summary, {
-    subtotal: 90000, discount: 5000, service: 2000, tax: 4200, rounding: 0,
+    subtotal: 90000, discount: 5000, service: 2000, tax: 8291, rounding: 0,
     total: 91200, transactions: 2, items_sold: 5, avg_per_transaction: 45600,
   });
   assert.deepEqual(daily.hours, [{ hour: 12, transactions: 2, amount: 91200 }]);

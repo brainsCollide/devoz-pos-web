@@ -1,5 +1,6 @@
 import { tx, type Q } from './db.ts';
 import { need, HttpError } from './error.ts';
+import { calcOrderTotals } from './totals.ts';
 import type { Session } from './auth.ts';
 
 export type Op = { id: string; type: string; data: any };
@@ -29,10 +30,10 @@ async function addItems(q: Q, t: string, orderId: string, items: any[]) {
 async function recalc(q: Q, orderId: string) {
   const [o] = await q('select * from orders where id=$1', [orderId]);
   const [s] = await q('select coalesce(sum(price*qty),0)::float8 as sub from order_items where order_id=$1 and voided_by is null', [orderId]);
-  const base = Math.max(0, s.sub - o.discount);
-  const service = Math.round(base * o.service_bp / 10000);
-  const tax = o.tax_inclusive ? 0 : Math.round((base + service) * o.tax_bp / 10000);
-  const total = Math.round((base + service + tax) / o.round_to) * o.round_to;
+  const { total } = calcOrderTotals({
+    subtotal: s.sub, discount: o.discount, serviceBp: o.service_bp,
+    taxBp: o.tax_bp, taxInclusive: o.tax_inclusive, roundTo: o.round_to,
+  });
   const [p] = await q('select coalesce(sum(amount),0)::float8 as paid from payments where order_id=$1', [orderId]);
   const [n] = await q('select count(*)::int as n from order_items where order_id=$1 and voided_by is null', [orderId]);
   const status = n.n === 0 && p.paid === 0 ? 'void' : p.paid >= total ? 'paid' : 'open';

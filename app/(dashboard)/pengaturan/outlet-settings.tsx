@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Icon, Item, PageHeader } from '../../../components/ui';
 import { formatRupiah } from '../../../lib/format';
+import { calcOrderTotals } from '../../../lib/totals';
 import type { Device, Outlet } from '../../../lib/dashboard-types';
 import { createDevice, deactivateDevice, saveOutlet } from './actions';
 
@@ -79,11 +80,15 @@ export default function OutletSettings({ outlet, devices }: { outlet: Outlet; de
     return Math.round((Number.isFinite(n) ? Math.min(Math.max(n, 0), maxPct) : 0) * 100);
   };
   const previewBase = 100000;
-  const previewService = Math.round((previewBase * toBp(servicePct, 100)) / 10000);
-  const previewTax = taxInclusive ? 0 : Math.round(((previewBase + previewService) * toBp(taxPct, 10)) / 10000);
-  const previewRaw = previewBase + previewService + previewTax;
   const previewRoundTo = Number(roundTo) > 0 ? Number(roundTo) : 1;
-  const previewTotal = Math.round(previewRaw / previewRoundTo) * previewRoundTo;
+  const preview = calcOrderTotals({
+    subtotal: previewBase,
+    discount: 0,
+    serviceBp: toBp(servicePct, 100),
+    taxBp: toBp(taxPct, 10),
+    taxInclusive,
+    roundTo: previewRoundTo,
+  });
 
   function applyOutlet(data: Outlet) {
     setBaseline(data);
@@ -237,15 +242,18 @@ export default function OutletSettings({ outlet, devices }: { outlet: Outlet; de
                 </select>
               </Field>
               <div className="flex items-end pb-1">
-                <Toggle name="Harga termasuk PPN" sub="PPN tidak ditambahkan lagi di atas total." checked={taxInclusive} onChange={setTaxInclusive} />
+                <Toggle name="Harga termasuk PPN" sub="PPN sudah ada di harga jual; komponen pajak dihitung dari total." checked={taxInclusive} onChange={setTaxInclusive} />
               </div>
             </div>
             <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600">
               <p className="font-semibold text-slate-700">Simulasi subtotal {formatRupiah(previewBase)}</p>
               <p className="mt-1">
-                Service {formatRupiah(previewService)} · PPN {taxInclusive ? 'termasuk harga' : formatRupiah(previewTax)} · Pembulatan{' '}
-                {formatRupiah(previewTotal - previewRaw)} →{' '}
-                <span className="font-bold text-primary">{formatRupiah(previewTotal)}</span>
+                Service {formatRupiah(preview.service)} · PPN{' '}
+                {taxInclusive
+                  ? preview.tax > 0 ? `termasuk ${formatRupiah(preview.tax)}` : 'termasuk harga'
+                  : formatRupiah(preview.tax)} · Pembulatan{' '}
+                {formatRupiah(preview.rounding)} →{' '}
+                <span className="font-bold text-primary">{formatRupiah(preview.total)}</span>
               </p>
               <p className="mt-1 text-slate-500">Urutan perhitungan sama dengan kasir: subtotal − diskon, + service, + PPN, lalu pembulatan.</p>
             </div>
