@@ -1,0 +1,123 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Nilai token sama dengan dashboard web POS (pos-web/app/globals.css). */
+  :root {
+    --c-surface: 255 255 255;
+    --c-primary: 0 64 165;
+    --c-primary-hover: 0 50 134;
+    --c-primary-soft: 234 240 255;
+    --c-primary-light: 178 197 255;
+    --c-primary-fill: 0 64 165;
+    --c-primary-fill-hover: 0 50 134;
+    --c-on-primary: 255 255 255;
+    --c-slate-50: 248 250 252;
+    --c-slate-100: 241 245 249;
+    --c-slate-200: 226 232 240;
+    --c-slate-300: 203 213 225;
+    --c-slate-400: 148 163 184;
+    --c-slate-500: 100 116 139;
+    --c-slate-600: 71 85 105;
+    --c-slate-700: 51 65 85;
+    --c-slate-800: 30 41 59;
+    --c-slate-900: 15 23 42;
+    --c-red-50: 254 242 242;
+    --c-red-200: 254 202 202;
+    --c-red-500: 239 68 68;
+    --c-red-600: 220 38 38;
+    --c-red-700: 185 28 28;
+    --c-amber-50: 255 251 235;
+    --c-amber-200: 253 230 138;
+    --c-amber-600: 217 119 6;
+    --c-amber-700: 180 83 9;
+    --c-amber-800: 146 64 14;
+    --c-emerald-50: 236 253 245;
+    --c-emerald-700: 4 120 87;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --c-surface: 17 25 42;
+    --c-primary: 122 162 255;
+    --c-primary-hover: 154 184 255;
+    --c-primary-soft: 26 44 82;
+    --c-primary-light: 178 197 255;
+    --c-primary-fill: 47 95 208;
+    --c-primary-fill-hover: 61 111 224;
+    --c-slate-50: 10 15 28;
+    --c-slate-100: 22 31 50;
+    --c-slate-200: 36 48 71;
+    --c-slate-300: 58 73 102;
+    --c-slate-400: 125 141 166;
+    --c-slate-500: 152 167 190;
+    --c-slate-600: 179 192 211;
+    --c-slate-700: 208 218 232;
+    --c-slate-800: 230 236 245;
+    --c-slate-900: 244 247 252;
+    --c-red-50: 46 22 26;
+    --c-red-200: 98 40 46;
+    --c-red-500: 248 113 113;
+    --c-red-600: 252 129 129;
+    --c-red-700: 254 178 178;
+    --c-amber-50: 45 33 16;
+    --c-amber-200: 94 68 28;
+    --c-amber-600: 251 191 36;
+    --c-amber-700: 253 211 77;
+    --c-amber-800: 253 230 138;
+    --c-emerald-50: 14 43 34;
+    --c-emerald-700: 110 231 183;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-slate-100 font-sans text-sm leading-6 text-slate-800 antialiased dark:bg-slate-50 dark:text-slate-800;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-slate-200 bg-surface;
+  }
+  .btn {
+    @apply inline-flex h-11 select-none items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-primary-fill text-on-primary hover:bg-primary-fill-hover;
+  }
+  .btn-outline {
+    @apply border border-slate-200 bg-surface text-slate-700 hover:bg-slate-50;
+  }
+  .btn-soft {
+    @apply bg-primary-soft text-primary hover:bg-primary-light/40;
+  }
+  .btn-ghost {
+    @apply text-slate-600 hover:bg-slate-100;
+  }
+  .btn-danger {
+    @apply bg-red-600 text-on-primary hover:bg-red-700;
+  }
+  .input {
+    @apply h-11 w-full rounded-xl border border-slate-200 bg-surface px-3.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary-soft;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-semibold text-slate-600;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .safe-bottom {
+    padding-bottom: max(env(safe-area-inset-bottom), 0px);
+  }
+}
