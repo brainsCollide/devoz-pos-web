@@ -48,8 +48,8 @@ test('laporan harian dan rekap shift: total server, metode, selisih kas, isolasi
       id: order1, employeeId: kasir.id, receiptNo: 'K1-1', serviceBp: 500, taxBp: 1000, taxInclusive: false, roundTo: 100, at,
       items: [{ id: id(), productId: kopi.id, name: 'Kopi', price: 20000, qty: 2 }],
     }),
-    op('payment.add', { id: id(), orderId: order1, shiftId: shift1, method: 'cash', amount: 20000, at }),
-    op('payment.add', { id: id(), orderId: order1, shiftId: shift1, method: 'qris', amount: 26200, at }),
+    op('payment.add', { id: id(), orderId: order1, shiftId: shift1, employeeId: kasir.id, method: 'cash', amount: 20000, at }),
+    op('payment.add', { id: id(), orderId: order1, shiftId: shift1, employeeId: kasir.id, method: 'qris', amount: 26200, at }),
     // order 2: diskon 5.000, harga termasuk pajak 10%, satu item di-void
     op('order.create', {
       id: order2, employeeId: kasir.id, receiptNo: 'K1-2', serviceBp: 0, taxBp: 1000, taxInclusive: true, roundTo: 1, discount: 5000, discountApprovedBy: boss.id, at,
@@ -60,25 +60,25 @@ test('laporan harian dan rekap shift: total server, metode, selisih kas, isolasi
       ],
     }),
     op('item.void', { orderId: order2, itemId: itemVoid, reason: 'salah input', approvedBy: boss.id, stock: 'discard' }),
-    op('payment.add', { id: id(), orderId: order2, shiftId: shift1, method: 'transfer', amount: 45000, at }),
-    op('cash.in', { id: id(), shiftId: shift1, amount: 50000, reason: 'tambah modal', at: '2026-12-27T02:00:00Z' }),
-    op('cash.out', { id: id(), shiftId: shift1, amount: 30000, reason: 'beli es batu', at: '2026-12-27T03:00:00Z' }),
-    op('shift.close', { id: shift1, countedCash: 139000, at: '2026-12-27T10:00:00Z' }),
+    op('payment.add', { id: id(), orderId: order2, shiftId: shift1, employeeId: kasir.id, method: 'transfer', amount: 45000, at }),
+    op('cash.in', { id: id(), shiftId: shift1, employeeId: kasir.id, amount: 50000, reason: 'tambah modal', at: '2026-12-27T02:00:00Z' }),
+    op('cash.out', { id: id(), shiftId: shift1, employeeId: kasir.id, amount: 30000, reason: 'beli es batu', at: '2026-12-27T03:00:00Z' }),
+    op('shift.close', { id: shift1, employeeId: kasir.id, countedCash: 139000, at: '2026-12-27T10:00:00Z' }),
     // shift malam masih berjalan, order baru dibayar sebagian
     op('shift.open', { id: shift2, employeeId: kasir.id, openingCash: 50000, at: '2026-12-27T12:00:00Z' }),
     op('order.create', {
       id: order3, employeeId: kasir.id, receiptNo: 'K1-3', serviceBp: 0, taxBp: 0, taxInclusive: false, roundTo: 1, at: '2026-12-27T12:00:00Z',
       items: [{ id: id(), productId: roti.id, name: 'Roti', price: 15000, qty: 1 }],
     }),
-    op('payment.add', { id: id(), orderId: order3, shiftId: shift2, method: 'cash', amount: 5000, at: '2026-12-27T12:05:00Z' }),
-    op('cash.in', { id: id(), shiftId: shift2, amount: 10000, reason: '  tambah receh  ', at: '2026-12-27T12:10:00Z' }),
-    op('cash.out', { id: id(), shiftId: shift2, amount: 15000, reason: 'parkir', at: '2026-12-27T12:15:00Z' }),
+    op('payment.add', { id: id(), orderId: order3, shiftId: shift2, employeeId: kasir.id, method: 'cash', amount: 5000, at: '2026-12-27T12:05:00Z' }),
+    op('cash.in', { id: id(), shiftId: shift2, employeeId: kasir.id, amount: 10000, reason: '  tambah receh  ', at: '2026-12-27T12:10:00Z' }),
+    op('cash.out', { id: id(), shiftId: shift2, employeeId: kasir.id, amount: 15000, reason: 'parkir', at: '2026-12-27T12:15:00Z' }),
     // penjualan tanggal 28 tidak boleh ikut laporan tanggal 27
     op('order.create', {
       id: order4, employeeId: kasir.id, receiptNo: 'K1-4', serviceBp: 0, taxBp: 0, taxInclusive: false, roundTo: 1, at: '2026-12-28T02:55:00Z',
       items: [{ id: id(), productId: roti.id, name: 'Roti', price: 15000, qty: 1 }],
     }),
-    op('payment.add', { id: id(), orderId: order4, method: 'qris', amount: 15000, at: '2026-12-28T03:00:00Z' }),
+    op('payment.add', { id: id(), orderId: order4, employeeId: kasir.id, method: 'qris', amount: 15000, at: '2026-12-28T03:00:00Z' }),
   );
 
   const daily = (await call('GET', 'reports/daily?date=2026-12-27', owner)).body;
@@ -169,11 +169,11 @@ test('laporan harian dan rekap shift: total server, metode, selisih kas, isolasi
   assert.equal(otherShifts.totals.total_sales, 0);
 
   // kas masuk/keluar: hanya untuk shift berjalan milik outlet, nominal dan alasan divalidasi
-  assert.equal((await pushOp('cash.in', { id: id(), shiftId: shift1, amount: 1000, reason: 'telat', at })).error, 'shift sudah ditutup');
-  assert.equal((await pushOp('cash.out', { id: id(), shiftId: shift2, amount: 0, reason: 'x', at })).ok, false);
-  assert.equal((await pushOp('cash.in', { id: id(), shiftId: shift2, amount: 1000.5, reason: 'x', at })).ok, false);
-  assert.equal((await pushOp('cash.out', { id: id(), shiftId: shift2, amount: 1000, reason: '   ', at })).ok, false);
-  assert.equal((await pushOp('cash.in', { id: id(), shiftId: id(), amount: 1000, reason: 'x', at })).error, 'shift tidak ditemukan');
+  assert.equal((await pushOp('cash.in', { id: id(), shiftId: shift1, employeeId: kasir.id, amount: 1000, reason: 'telat', at })).error, 'shift sudah ditutup');
+  assert.equal((await pushOp('cash.out', { id: id(), shiftId: shift2, employeeId: kasir.id, amount: 0, reason: 'x', at })).ok, false);
+  assert.equal((await pushOp('cash.in', { id: id(), shiftId: shift2, employeeId: kasir.id, amount: 1000.5, reason: 'x', at })).ok, false);
+  assert.equal((await pushOp('cash.out', { id: id(), shiftId: shift2, employeeId: kasir.id, amount: 1000, reason: '   ', at })).ok, false);
+  assert.equal((await pushOp('cash.in', { id: id(), shiftId: id(), employeeId: kasir.id, amount: 1000, reason: 'x', at })).error, 'shift tidak ditemukan');
 
   // filter outlet juga membatasi mutasi kas
   const filteredShifts = (await call('GET', `reports/shifts?from=2026-12-27&to=2026-12-27&outlet_id=${outlet.id}`, owner)).body;

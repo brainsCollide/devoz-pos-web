@@ -2,6 +2,7 @@ import { tx, type Q } from './db.ts';
 import { need, HttpError } from './error.ts';
 import { calcOrderTotals } from './totals.ts';
 import { loadSubscription } from './subscription.ts';
+import { isUuid } from './validate.ts';
 import type { Session } from './auth.ts';
 
 export type Op = { id: string; type: string; data: any };
@@ -53,6 +54,21 @@ async function restoreItemStock(q: Q, itemId: string, reason: string) {
     select tenant_id,ingredient_id,-qty,$2,order_item_id from stock_movements where order_item_id=$1 and reason='sale'`, [itemId, reason]);
 }
 
+// Setiap op transaksi membawa karyawan pelakunya; hanya karyawan aktif di tenant ini yang diakui.
+async function activeEmployee(q: Q, employeeId: unknown) {
+  need(isUuid(employeeId), 'employeeId karyawan wajib diisi');
+  const [e] = await q('select id, role from employees where id=$1 and active', [employeeId]);
+  need(e, 'karyawan tidak ditemukan atau nonaktif', 403);
+  return e as { id: string; role: string };
+}
+
+// Menurut tabel peran: terima pembayaran, kas masuk/keluar, serta buka dan tutup shift hanya kasir atau owner.
+async function cashier(q: Q, employeeId: unknown, error: string) {
+  const e = await activeEmployee(q, employeeId);
+  need(e.role === 'kasir' || e.role === 'owner', error, 403);
+  return e.id;
+}
+
 // void dan diskon wajib disetujui karyawan aktif berperan owner
 async function ownerApprover(q: Q, employeeId: unknown) {
   need(typeof employeeId === 'string' && employeeId, 'butuh persetujuan owner', 403);
@@ -64,14 +80,18 @@ async function ownerApprover(q: Q, employeeId: unknown) {
 async function apply(q: Q, s: Session, { type, data: d }: Op) {
   const t = s.t, outlet = s.o!;
   switch (type) {
-    case 'shift.open':
+    case 'shift.open': {
+      const employeeId = await cashier(q, d.employeeId, 'hanya kasir atau owner yang boleh membuka shift');
+      need(Number.isInteger(d.openingCash) && d.openingCash >= 0 && d.openingCash <= 1_000_000_000, 'openingCash tidak valid');
       await q('insert into shifts(tenant_id,id,outlet_id,device_id,opened_by,opening_cash,opened_at) values($1,$2,$3,$4,$5,$6,$7)',
-        [t, d.id, outlet, s.d, d.employeeId, d.openingCash, d.at]);
+        [t, d.id, outlet, s.d, employeeId, d.openingCash, d.at]);
       return;
+    }
     case 'shift.close': { // tutup buta: tidak mengembalikan selisih
       need(Number.isInteger(d.countedCash) && d.countedCash >= 0, 'countedCash tidak valid');
-      const r = await q('update shifts set counted_cash=$3, closed_at=$4 where id=$1 and outlet_id=$2 and closed_at is null returning id',
-        [d.id, outlet, d.countedCash, d.at]);
+      const employeeId = await cashier(q, d.employeeId, 'hanya kasir atau owner yang boleh menutup shift');
+      const r = await q('update shifts set counted_cash=$3, closed_at=$4, closed_by=$5 where id=$1 and outlet_id=$2 and closed_at is null returning id',
+        [d.id, outlet, d.countedCash, d.at, employeeId]);
       need(r.length, 'shift tidak ditemukan atau sudah ditutup', 409);
       return;
     }
@@ -81,14 +101,16 @@ async function apply(q: Q, s: Session, { type, data: d }: Op) {
       need(Number.isInteger(d.amount) && d.amount > 0 && d.amount <= 1_000_000_000, 'amount harus bilangan bulat 1–1.000.000.000');
       const reason = typeof d.reason === 'string' ? d.reason.trim() : '';
       need(reason.length >= 1 && reason.length <= 200, 'alasan wajib diisi (maks. 200 karakter)');
+      const employeeId = await cashier(q, d.employeeId, 'hanya kasir atau owner yang boleh mencatat kas');
       const [shift] = await q('select closed_at from shifts where id=$1 and outlet_id=$2 for update', [d.shiftId, outlet]);
       need(shift, 'shift tidak ditemukan', 404);
       need(shift.closed_at === null, 'shift sudah ditutup', 409);
-      await q('insert into cash_movements(tenant_id,id,shift_id,device_id,type,amount,reason,created_at) values($1,$2,$3,$4,$5,$6,$7,$8)',
-        [t, d.id, d.shiftId, s.d, movementType, d.amount, reason, d.at]);
+      await q('insert into cash_movements(tenant_id,id,shift_id,device_id,employee_id,type,amount,reason,created_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+        [t, d.id, d.shiftId, s.d, employeeId, movementType, d.amount, reason, d.at]);
       return;
     }
     case 'order.create': {
+      const employeeId = (await activeEmployee(q, d.employeeId)).id;
       const orderType = d.orderType ?? 'dine_in';
       need(orderType === 'dine_in' || orderType === 'takeaway', 'orderType harus dine_in atau takeaway');
       const tableId = d.tableId ?? null;
@@ -98,7 +120,7 @@ async function apply(q: Q, s: Session, { type, data: d }: Op) {
       const discountApprovedBy = discount > 0 ? await ownerApprover(q, d.discountApprovedBy) : null;
       await q(`insert into orders(tenant_id,id,outlet_id,device_id,table_id,employee_id,receipt_no,order_type,service_bp,tax_bp,tax_inclusive,round_to,discount,discount_approved_by,created_at)
         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-        [t, d.id, outlet, s.d, tableId, d.employeeId, d.receiptNo, orderType, d.serviceBp, d.taxBp, d.taxInclusive, d.roundTo, discount, discountApprovedBy, d.at]);
+        [t, d.id, outlet, s.d, tableId, employeeId, d.receiptNo, orderType, d.serviceBp, d.taxBp, d.taxInclusive, d.roundTo, discount, discountApprovedBy, d.at]);
       await addItems(q, t, d.id, d.items);
       return recalc(q, d.id);
     }
@@ -109,11 +131,24 @@ async function apply(q: Q, s: Session, { type, data: d }: Op) {
       return recalc(q, d.orderId);
     }
     case 'payment.add': {
+      const employeeId = await cashier(q, d.employeeId, 'hanya kasir atau owner yang boleh menerima pembayaran');
+      need(d.method === 'cash' || d.method === 'qris' || d.method === 'transfer', 'metode pembayaran harus cash, qris, atau transfer');
+      need(Number.isInteger(d.amount) && d.amount > 0 && d.amount <= 1_000_000_000, 'amount harus bilangan bulat 1–1.000.000.000');
       const o = await ownOrder(q, d.orderId, outlet);
       need(o.status !== 'refunded', 'order sudah direfund', 409);
+      need(o.status === 'open', o.status === 'paid' ? 'order sudah dibayar lunas' : 'order sudah dibatalkan', 409);
+      // pembayaran gabungan boleh, asal totalnya tidak melebihi tagihan order
+      const [p] = await q('select coalesce(sum(amount),0)::int as paid from payments where order_id=$1', [d.orderId]);
+      need(d.amount <= o.total - p.paid, 'nominal melebihi sisa tagihan');
+      if (d.shiftId !== undefined && d.shiftId !== null) {
+        need(isUuid(d.shiftId), 'shiftId tidak valid');
+        const [shift] = await q('select closed_at from shifts where id=$1 and outlet_id=$2 for update', [d.shiftId, outlet]);
+        need(shift, 'shift tidak ditemukan', 404);
+        need(shift.closed_at === null, 'shift sudah ditutup', 409);
+      }
       // uang sudah diterima di kasir, jadi selalu dicatat
-      await q('insert into payments(tenant_id,id,order_id,shift_id,device_id,method,amount,paid_at) values($1,$2,$3,$4,$5,$6,$7,$8)',
-        [t, d.id, d.orderId, d.shiftId ?? null, s.d, d.method, d.amount, d.at]);
+      await q('insert into payments(tenant_id,id,order_id,shift_id,device_id,employee_id,method,amount,paid_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+        [t, d.id, d.orderId, d.shiftId ?? null, s.d, employeeId, d.method, d.amount, d.at]);
       return recalc(q, d.orderId);
     }
     case 'item.void': {
