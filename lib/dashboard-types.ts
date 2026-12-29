@@ -138,4 +138,15 @@ export type DiningTableInput = {
 
 export type DeviceToken = { id: string; token: string };
 
+export type SubscriptionState = 'active' | 'grace' | 'expired';
+
+export type Subscription = {
+  plan: string;
+  until: string;
+  grace_until: string;
+  grace_days: number;
+  state: SubscriptionState;
+  days_left: number;
+};
+
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };

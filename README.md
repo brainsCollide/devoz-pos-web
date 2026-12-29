@@ -14,17 +14,24 @@
 - PUT products/:id/groups {group_ids} (mengganti seluruh grup produk) · GET products/:id/groups · GET product-groups (semua tautan tenant)
 - GET outlets · PUT outlets/:id (service_bp/tax_bp: 1000 = 10%)
 - GET/POST devices {outlet_id,name} · DELETE devices/:id
-- GET reports/daily?date=YYYY-MM-DD[&outlet_id=] → {date, summary, hours, methods, top_products}
+- GET reports/daily?date=YYYY-MM-DD[&outlet_id=] → {date, summary, hours, methods, top_products, refunds}
   · reports/shifts?from=YYYY-MM-DD&to=YYYY-MM-DD[&outlet_id=] → {from, to, shifts, cash_movements, totals}
-  Hanya owner (token perangkat 403). Penjualan harian = order lunas menurut pembayaran terakhir (WIB);
-  kas seharusnya shift = modal awal + penerimaan tunai + kas masuk − kas keluar; selisih kas = kas fisik − kas seharusnya,
-  null selama shift masih berjalan. Tiap baris shift memuat `cash_in` dan `cash_out`, sedangkan `cash_movements`
-  memuat rincian kas masuk/keluar (waktu, kasir, outlet, jenis, alasan, nominal) untuk shift pada rentang tersebut.
+  · reports/adjustments?from=YYYY-MM-DD&to=YYYY-MM-DD[&outlet_id=] → {from, to, voids, discounts, refunds, totals}
+  Hanya owner (token perangkat 403). Penjualan harian = order lunas menurut pembayaran terakhir (WIB), order berstatus
+  `refunded` tidak dihitung dan refund tanggal itu tampil terpisah; kas seharusnya shift = modal awal + penerimaan tunai +
+  kas masuk − kas keluar − refund tunai; selisih kas = kas fisik − kas seharusnya, null selama shift masih berjalan.
+  Tiap baris shift memuat `cash_in`, `cash_out`, `refund_total`, `cash_refund`, sedangkan `cash_movements` memuat rincian
+  kas masuk/keluar (waktu, kasir, outlet, jenis, alasan, nominal) untuk shift pada rentang tersebut. `reports/adjustments`
+  adalah jejak item void (waktu, alasan, kasir, owner penyetuju), diskon order, dan refund pada rentang tanggal (WIB).
 - GET orders/recent?limit=5[&outlet_id=] → transaksi lunas terbaru (maks. limit 20), urut pembayaran terakhir.
   Hanya owner (token perangkat 403).
+- GET subscription → {plan, until, grace_until, grace_days, state: active|grace|expired, days_left}. Tenant baru mendapat
+  14 hari; setelah `until` masih ada masa tenggang 7 hari. Selama `expired`, POST sync/push ditolak 402 (transaksi offline
+  tetap di perangkat). sync/pull ikut mengirim `subscription` agar aplikasi kasir bisa menampilkan peringatan.
 - Khusus perangkat: GET sync/pull · POST sync/push {ops:[{id,type,data}]}
+  sync/pull menyertakan `ingredients` (dengan `stock` terkini), `recipes`, `modifierRecipes`, dan `subscription`.
 
-Jenis op: shift.open, shift.close, cash.in, cash.out, order.create, order.add_items, payment.add, item.void.
+Jenis op: shift.open, shift.close, cash.in, cash.out, order.create, order.add_items, payment.add, item.void, order.refund.
 Contoh isi `data` ada di test/sync.test.ts dan lib/sync.ts. Semua id dibuat di perangkat (UUID).
 Kirim ops berurutan; yang gagal tetap di antrean.
 `cash.in`/`cash.out` memakai `data {id, shiftId, amount, reason, at}`; nominal bilangan bulat positif, alasan wajib
@@ -32,7 +39,13 @@ Kirim ops berurutan; yang gagal tetap di antrean.
 `cash.in` menambah kas laci, `cash.out` mengurangi kas laci (mis. belanja mendadak atau setoran).
 `order.create` menerima `orderType` (`dine_in` bawaan, atau `takeaway`; takeaway tidak boleh memakai `tableId`).
 `discount` > 0 wajib menyertakan `discountApprovedBy` berisi id karyawan aktif berperan owner; tanpa itu op gagal.
-Server mencatat `device_id` perangkat pengirim pada order, shift, pembayaran, dan mutasi kas.
+Server mencatat `device_id` perangkat pengirim pada order, shift, pembayaran, mutasi kas, dan refund.
+`item.void` dengan `stock: 'return'` mengembalikan stok lewat `stock_movements` (`void_return`); selain itu barang dianggap
+terbuang: stok dikembalikan lalu dicatat `void_discard` dengan jumlah yang sama sehingga net nol tetapi ada jejak.
+`order.refund` {id, orderId, employeeId, approvedBy, reason, method (cash|qris|transfer), shiftId?, stock? ('return'|'discard'), at}
+hanya untuk order `paid`, wajib persetujuan owner aktif; total mengikuti `orders.total`, order berubah menjadi `refunded`
+(satu kali per order), `stock: 'return'` mengembalikan stok item yang tidak di-void lewat `refund_return`.
+Refund tunai dengan `shiftId` mengurangi kas seharusnya shift tersebut.
 
 ## Dashboard (app/)
 Daftar owner baru (`/register`), Login owner (`/login`), Ringkasan, Produk & Kategori, Varian & Tambahan, Stok Bahan, Meja, Karyawan, Laporan (penjualan harian & rekap shift), Pengaturan (outlet, pajak, struk, perangkat).
@@ -44,15 +57,18 @@ Membutuhkan `DATABASE_URL` dan `AUTH_SECRET` di environment.
 Sudah tersambung ke API:
 - Pengaturan Outlet: nama outlet, pajak & service charge, pembulatan, footer struk, serta perangkat POS (token perangkat hanya tampil sekali saat dibuat; `PUT /outlets/:id`, `GET/POST/DELETE /devices`).
 - Produk & Kategori: tambah/ubah/nonaktifkan produk dan kategori, filter kategori, pencarian, paginasi.
-  Form produk bisa menautkan grup varian/tambahan dan mengisi URL gambar produk (`image_url`), dan tabel produk menampilkan badge grup yang dipakai.
+  Form produk bisa menautkan grup varian/tambahan dan mengisi gambar produk (`image_url`), baik diunggah ke Vercel Blob
+  lewat `POST /api/upload/product-image` (form multipart `file`, JPG/PNG/WEBP maks. 4 MB, wajib sesi owner) maupun lewat URL,
+  dan tabel produk menampilkan badge grup yang dipakai.
   Tombol resep per produk (`GET/PUT /products/:id/recipe`) mengatur jumlah bahan yang dipotong otomatis saat menu terjual;
   daftar resep semua produk dibaca lewat `GET /recipes`.
 - Tema: mode terang/gelap diganti lewat tombol di header; pilihan tersimpan di perangkat dan mengikuti tema sistem bila belum dipilih.
 - Varian & Tambahan (`/varian`): buat/ubah/nonaktifkan grup pilihan sebagai varian (wajib tepat 1) atau
   tambahan (opsional, maks. 1–20 pilihan), kelola pilihan tiap grup beserta harga tambahannya
   (nama, harga bulat ≥ 0, aktif/nonaktif), filter jenis, pencarian, paginasi, serta lihat berapa produk memakai tiap grup.
-- Laporan: penjualan harian & rekap shift dengan filter tanggal/outlet, plus export CSV di browser.
-  Rekap shift menampilkan kas masuk/keluar per shift, kas seharusnya, selisih, serta rincian mutasi kas beserta alasannya.
+- Laporan: penjualan harian, rekap shift, dan tab Void, Diskon & Refund dengan filter tanggal/outlet, plus export CSV di browser.
+  Rekap shift menampilkan kas masuk/keluar per shift, refund, kas seharusnya, selisih, serta rincian mutasi kas beserta alasannya.
+- Pengaturan Outlet menampilkan kartu langganan (paket, tanggal berakhir, status aktif/masa tenggang/kedaluwarsa).
 - Inventori Bahan: tambah/ubah/nonaktifkan bahan, filter status (menipis, habis, aman, nonaktif), pencarian,
   paginasi, penyesuaian stok masuk/keluar dengan alasan wajib (`POST /ingredients/:id/adjust`), dan export CSV.
   Stok dihitung dari jumlah `stock_movements` per bahan; status menipis bila stok ≤ `min_qty`.
@@ -72,8 +88,7 @@ perubahan data lewat server action (`actions.ts` di folder halaman) yang memvali
 
 ## Belum ada
 Tampilan persis Stitch, halaman daftar owner di dashboard (pendaftaran saat ini lewat `/register`),
-resep per menu di dashboard, resep bahan per pilihan (modifier), refund, upload gambar, pengaturan metode pembayaran dan langganan,
-reset password, dark mode.
+pembayaran/perpanjangan langganan (status langganan baru ditampilkan; perpanjangan lewat database), reset password.
 
 ## Catatan keamanan
 - Koneksi `DATABASE_URL` milik pemilik database, tetapi tiap transaksi aplikasi menjalankan `set local role pos_app`

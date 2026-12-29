@@ -113,7 +113,33 @@ export async function dailyReport(q: Q, { date, outletId }: { date: string; outl
     [date, outletId, TZ],
   );
 
-  return { date, summary, hours, methods, top_products: topProducts };
+  // Order yang sudah direfund tidak lagi berstatus 'paid' (keluar dari ringkasan di atas),
+  // jadi refund tanggal ini ditampilkan terpisah.
+  const refundRows = await q(
+    `select r.id, r.order_id, r.amount, r.method, r.reason, r.created_at,
+            o.receipt_no, e.name as employee_name, a.name as approved_by_name
+     from refunds r
+     join orders o on o.tenant_id = r.tenant_id and o.id = r.order_id
+     join employees e on e.tenant_id = r.tenant_id and e.id = r.employee_id
+     join employees a on a.tenant_id = r.tenant_id and a.id = r.approved_by
+     where (r.created_at at time zone $3::text)::date = $1::date
+       and ($2::uuid is null or r.outlet_id = $2::uuid)
+     order by r.created_at desc, r.id desc`,
+    [date, outletId, TZ],
+  );
+  const refunds = refundRows.map((r) => ({
+    id: r.id,
+    order_id: r.order_id,
+    receipt_no: r.receipt_no,
+    amount: Number(r.amount),
+    method: r.method as 'cash' | 'qris' | 'transfer',
+    reason: r.reason,
+    created_at: r.created_at,
+    employee_name: r.employee_name,
+    approved_by_name: r.approved_by_name,
+  }));
+
+  return { date, summary, hours, methods, top_products: topProducts, refunds };
 }
 
 /**
@@ -181,7 +207,9 @@ export async function shiftReport(q: Q, { from, to, outletId }: { from: string; 
             coalesce(p.payment_count, 0)::int as payment_count,
             coalesce(p.transaction_count, 0)::int as transaction_count,
             coalesce(c.cash_in, 0)::int as cash_in,
-            coalesce(c.cash_out, 0)::int as cash_out
+            coalesce(c.cash_out, 0)::int as cash_out,
+            coalesce(rf.refund_total, 0)::int as refund_total,
+            coalesce(rf.cash_refund, 0)::int as cash_refund
      from shifts s
      join outlets o on o.tenant_id = s.tenant_id and o.id = s.outlet_id
      join employees e on e.tenant_id = s.tenant_id and e.id = s.opened_by
@@ -202,6 +230,14 @@ export async function shiftReport(q: Q, { from, to, outletId }: { from: string; 
        from cash_movements
        group by tenant_id, shift_id
      ) c on c.tenant_id = s.tenant_id and c.shift_id = s.id
+     left join (
+       select tenant_id, shift_id,
+              sum(amount)::int as refund_total,
+              coalesce(sum(amount) filter (where method = 'cash'), 0)::int as cash_refund
+       from refunds
+       where shift_id is not null
+       group by tenant_id, shift_id
+     ) rf on rf.tenant_id = s.tenant_id and rf.shift_id = s.id
      where (s.opened_at at time zone $4::text)::date between $1::date and $2::date
        and ($3::uuid is null or s.outlet_id = $3::uuid)
      order by s.opened_at desc`,
@@ -238,7 +274,9 @@ export async function shiftReport(q: Q, { from, to, outletId }: { from: string; 
     const cashIn = Number(r.cash_in);
     const cashOut = Number(r.cash_out);
     const totalSales = Number(r.total_sales);
-    const expected = opening + cashSales + cashIn - cashOut;
+    const refundTotal = Number(r.refund_total);
+    const cashRefund = Number(r.cash_refund);
+    const expected = opening + cashSales + cashIn - cashOut - cashRefund;
     const closed = r.closed_at !== null;
     const counted = r.counted_cash === null ? null : Number(r.counted_cash);
     return {
@@ -253,6 +291,8 @@ export async function shiftReport(q: Q, { from, to, outletId }: { from: string; 
       cash_in: cashIn,
       cash_out: cashOut,
       non_cash_sales: totalSales - cashSales,
+      refund_total: refundTotal,
+      cash_refund: cashRefund,
       payment_count: Number(r.payment_count),
       transaction_count: Number(r.transaction_count),
       expected_cash: expected,
@@ -269,8 +309,118 @@ export async function shiftReport(q: Q, { from, to, outletId }: { from: string; 
     cash_in: shifts.reduce((a, s) => a + s.cash_in, 0),
     cash_out: shifts.reduce((a, s) => a + s.cash_out, 0),
     non_cash_sales: shifts.reduce((a, s) => a + s.non_cash_sales, 0),
+    refund_total: shifts.reduce((a, s) => a + s.refund_total, 0),
+    cash_refund: shifts.reduce((a, s) => a + s.cash_refund, 0),
     difference: shifts.reduce((a, s) => a + (s.difference ?? 0), 0),
   };
 
   return { from, to, shifts, cash_movements: cashMovements, totals };
+}
+
+/**
+ * Jejak penyesuaian transaksi untuk owner: item yang di-void, diskon yang
+ * diberikan, dan refund order lunas pada rentang tanggal (WIB).
+ */
+export async function adjustmentsReport(q: Q, { from, to, outletId }: { from: string; to: string; outletId: string | null }) {
+  const days = (Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 864e5;
+  need(days >= 0, 'tanggal from harus sebelum to');
+  need(days <= 92, 'rentang laporan maksimal 92 hari');
+
+  const voidRows = await q(
+    `select oi.id, oi.order_id, oi.name, oi.qty, oi.price, oi.void_reason,
+            coalesce(oi.voided_at, o.created_at) as voided_at,
+            o.receipt_no, ou.name as outlet_name,
+            e.name as cashier_name, v.name as voided_by_name
+     from order_items oi
+     join orders o on o.tenant_id = oi.tenant_id and o.id = oi.order_id
+     join outlets ou on ou.tenant_id = o.tenant_id and ou.id = o.outlet_id
+     join employees e on e.tenant_id = o.tenant_id and e.id = o.employee_id
+     join employees v on v.tenant_id = oi.tenant_id and v.id = oi.voided_by
+     where oi.voided_by is not null
+       and (coalesce(oi.voided_at, o.created_at) at time zone $4::text)::date between $1::date and $2::date
+       and ($3::uuid is null or o.outlet_id = $3::uuid)
+     order by voided_at desc, oi.id desc`,
+    [from, to, outletId, TZ],
+  );
+
+  const discountRows = await q(
+    `select o.id, o.receipt_no, o.discount, o.total, o.status, o.created_at, ou.name as outlet_name,
+            e.name as cashier_name, a.name as approved_by_name
+     from orders o
+     join outlets ou on ou.tenant_id = o.tenant_id and ou.id = o.outlet_id
+     join employees e on e.tenant_id = o.tenant_id and e.id = o.employee_id
+     left join employees a on a.tenant_id = o.tenant_id and a.id = o.discount_approved_by
+     where o.discount > 0
+       and (o.created_at at time zone $4::text)::date between $1::date and $2::date
+       and ($3::uuid is null or o.outlet_id = $3::uuid)
+     order by o.created_at desc, o.id desc`,
+    [from, to, outletId, TZ],
+  );
+
+  const refundRows = await q(
+    `select r.id, r.order_id, r.amount, r.method, r.stock, r.reason, r.created_at, r.shift_id,
+            o.receipt_no, ou.name as outlet_name, e.name as employee_name, a.name as approved_by_name
+     from refunds r
+     join orders o on o.tenant_id = r.tenant_id and o.id = r.order_id
+     join outlets ou on ou.tenant_id = r.tenant_id and ou.id = r.outlet_id
+     join employees e on e.tenant_id = r.tenant_id and e.id = r.employee_id
+     join employees a on a.tenant_id = r.tenant_id and a.id = r.approved_by
+     where (r.created_at at time zone $4::text)::date between $1::date and $2::date
+       and ($3::uuid is null or r.outlet_id = $3::uuid)
+     order by r.created_at desc, r.id desc`,
+    [from, to, outletId, TZ],
+  );
+
+  const voids = voidRows.map((r) => ({
+    id: r.id,
+    order_id: r.order_id,
+    receipt_no: r.receipt_no,
+    outlet_name: r.outlet_name,
+    name: r.name,
+    qty: Number(r.qty),
+    price: Number(r.price),
+    amount: Number(r.qty) * Number(r.price),
+    reason: r.void_reason,
+    voided_at: r.voided_at,
+    cashier_name: r.cashier_name,
+    voided_by_name: r.voided_by_name,
+  }));
+
+  const discounts = discountRows.map((r) => ({
+    id: r.id,
+    receipt_no: r.receipt_no,
+    outlet_name: r.outlet_name,
+    discount: Number(r.discount),
+    total: Number(r.total),
+    order_status: r.status as string,
+    created_at: r.created_at,
+    cashier_name: r.cashier_name,
+    approved_by_name: r.approved_by_name ?? null,
+  }));
+
+  const refunds = refundRows.map((r) => ({
+    id: r.id,
+    order_id: r.order_id,
+    receipt_no: r.receipt_no,
+    outlet_name: r.outlet_name,
+    amount: Number(r.amount),
+    method: r.method as 'cash' | 'qris' | 'transfer',
+    stock: r.stock as 'return' | 'discard',
+    reason: r.reason,
+    created_at: r.created_at,
+    shift_id: r.shift_id,
+    employee_name: r.employee_name,
+    approved_by_name: r.approved_by_name,
+  }));
+
+  const totals = {
+    void_count: voids.length,
+    void_amount: voids.reduce((a, v) => a + v.amount, 0),
+    discount_count: discounts.length,
+    discount_amount: discounts.reduce((a, d) => a + d.discount, 0),
+    refund_count: refunds.length,
+    refund_amount: refunds.reduce((a, r) => a + r.amount, 0),
+  };
+
+  return { from, to, voids, discounts, refunds, totals };
 }

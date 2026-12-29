@@ -89,6 +89,9 @@ export default function ShiftReportView({ report, from, to, onFromChange, onToCh
                 <div key="jual">
                   <p className="font-semibold tabular-nums">{formatRupiah(s.total_sales)}</p>
                   <p className="text-[11px] text-slate-500">Tunai {formatRupiah(s.cash_sales)}</p>
+                  {s.refund_total > 0 && (
+                    <p className="text-[11px] font-semibold tabular-nums text-red-600">Refund −{formatRupiah(s.refund_total)}</p>
+                  )}
                 </div>,
                 <CashMutation key="mutasi" shift={s} />,
                 formatRupiah(s.expected_cash),
@@ -115,6 +118,7 @@ export default function ShiftReportView({ report, from, to, onFromChange, onToCh
                 <span>Tunai <b className="tabular-nums">{formatRupiah(totals.cash_sales)}</b></span>
                 <span>Masuk <b className="tabular-nums">{formatRupiah(totals.cash_in)}</b></span>
                 <span>Keluar <b className="tabular-nums">{formatRupiah(totals.cash_out)}</b></span>
+                <span>Refund <b className="tabular-nums">{formatRupiah(totals.refund_total)}</b></span>
                 <span>
                   Selisih{' '}
                   <b className={`tabular-nums ${totals.difference < 0 ? 'text-red-600' : totals.difference > 0 ? 'text-amber-600' : ''}`}>
@@ -164,8 +168,8 @@ export default function ShiftReportView({ report, from, to, onFromChange, onToCh
       </section>
 
       <p className="text-[11px] text-slate-500">
-        Kas seharusnya = modal awal + penerimaan tunai + kas masuk − kas keluar shift. Selisih = kas fisik − kas seharusnya,
-        dihitung hanya untuk shift yang sudah ditutup.
+        Kas seharusnya = modal awal + penerimaan tunai + kas masuk − kas keluar − refund tunai shift. Selisih = kas fisik −
+        kas seharusnya, dihitung hanya untuk shift yang sudah ditutup. Refund non-tunai tidak mengubah kas fisik.
       </p>
     </div>
   );

@@ -29,6 +29,7 @@ export default function ProductForm({
   const [imageUrl, setImageUrl] = useState(product?.image_url ?? '');
   const [groupIds, setGroupIds] = useState<string[]>(selectedGroupIds);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
 
   const selectable = categories.filter((c) => c.active || c.id === product?.category_id);
@@ -38,9 +39,43 @@ export default function ProductForm({
     setGroupIds((prev) => (prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id]));
   }
 
+  async function onPickFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    setError('');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setError('Format gambar harus JPG, PNG, atau WEBP.');
+      input.value = '';
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      setError('Ukuran gambar maksimal 4 MB.');
+      input.value = '';
+      return;
+    }
+    setUploading(true);
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      const res = await fetch('/api/upload/product-image', { method: 'POST', body });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || typeof data?.url !== 'string') {
+        setError(typeof data?.error === 'string' ? data.error : 'Gagal mengunggah gambar.');
+        return;
+      }
+      setImageUrl(data.url);
+    } catch {
+      setError('Gagal mengunggah gambar. Periksa koneksi lalu coba lagi.');
+    } finally {
+      setUploading(false);
+      input.value = '';
+    }
+  }
+
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (saving) return;
+    if (saving || uploading) return;
     setError('');
     if (!name.trim()) {
       setError('Nama produk wajib diisi.');
@@ -140,20 +175,34 @@ export default function ProductForm({
               <Icon name="image" className="!text-[24px]" />
             )}
           </span>
-          <label className="block flex-1 space-y-1">
-            <span className="text-xs font-semibold">URL Gambar (opsional)</span>
-            <input
-              className="input"
-              type="url"
-              inputMode="url"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              maxLength={500}
-              autoComplete="off"
-              placeholder="https://…"
-            />
-            <span className="block text-[11px] text-slate-500">Tampil di aplikasi kasir dan daftar produk.</span>
-          </label>
+          <div className="flex-1 space-y-2">
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold">Unggah Gambar (opsional)</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={onPickFile}
+                disabled={uploading || saving}
+                className="block w-full text-xs text-slate-600 file:mr-2 file:cursor-pointer file:rounded-md file:border-0 file:bg-primary-soft file:px-2.5 file:py-1.5 file:font-semibold file:text-primary disabled:opacity-60"
+              />
+              <span className="block text-[11px] text-slate-500">
+                {uploading ? 'Mengunggah gambar…' : 'JPG, PNG, atau WEBP maks. 4 MB. Tampil di aplikasi kasir dan daftar produk.'}
+              </span>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold">atau tempel URL Gambar</span>
+              <input
+                className="input"
+                type="url"
+                inputMode="url"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                maxLength={500}
+                autoComplete="off"
+                placeholder="https://…"
+              />
+            </label>
+          </div>
         </div>
 
         <fieldset className="space-y-1">
@@ -191,8 +240,8 @@ export default function ProductForm({
         )}
 
         <div className="flex justify-end gap-2 border-t border-slate-200 pt-3">
-          <button type="button" className="btn-outline" onClick={onClose} disabled={saving}>Batal</button>
-          <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan'}</button>
+          <button type="button" className="btn-outline" onClick={onClose} disabled={saving || uploading}>Batal</button>
+          <button type="submit" className="btn-primary" disabled={saving || uploading}>{saving ? 'Menyimpan…' : uploading ? 'Mengunggah…' : 'Simpan'}</button>
         </div>
       </form>
     </Modal>

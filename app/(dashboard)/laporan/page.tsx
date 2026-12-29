@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import type { Outlet } from '../../../lib/dashboard-types';
 import { ApiError, ownerApi } from '../../../lib/server-api';
 import { UUID_RE } from '../../../lib/validate';
-import type { DailyReport, ShiftReport } from './data';
+import type { AdjustmentsReport, DailyReport, ShiftReport } from './data';
 import ReportsView, { type ReportTab } from './reports-view';
 
 export const metadata: Metadata = {
@@ -44,7 +44,8 @@ export default async function Page({
 }) {
   const sp = await searchParams;
   const today = todayWib();
-  const tab: ReportTab = first(sp.tab) === 'shift' ? 'shift' : 'harian';
+  const tabParam = first(sp.tab);
+  const tab: ReportTab = tabParam === 'shift' ? 'shift' : tabParam === 'penyesuaian' ? 'penyesuaian' : 'harian';
   const date = validDate(sp.date) ?? today;
   const from = validDate(sp.from) ?? today;
   const to = validDate(sp.to) ?? today;
@@ -52,10 +53,11 @@ export default async function Page({
   const outletId = typeof outletParam === 'string' && UUID_RE.test(outletParam) ? outletParam : null;
   const query = outletId ? `&outlet_id=${outletId}` : '';
 
-  const [outlets, daily, shifts] = await Promise.all([
+  const [outlets, daily, shifts, adjustments] = await Promise.all([
     settle(ownerApi<Outlet[]>('outlets')),
     settle(ownerApi<DailyReport>(`reports/daily?date=${date}${query}`)),
     settle(ownerApi<ShiftReport>(`reports/shifts?from=${from}&to=${to}${query}`)),
+    settle(ownerApi<AdjustmentsReport>(`reports/adjustments?from=${from}&to=${to}${query}`)),
   ]);
 
   return (
@@ -70,6 +72,8 @@ export default async function Page({
       dailyError={daily.error}
       shifts={shifts.data}
       shiftsError={shifts.error}
+      adjustments={adjustments.data}
+      adjustmentsError={adjustments.error}
     />
   );
 }

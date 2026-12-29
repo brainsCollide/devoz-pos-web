@@ -132,7 +132,7 @@ test('laporan harian dan rekap shift: total server, metode, selisih kas, isolasi
 
   assert.deepEqual(report.totals, {
     shifts: 2, open: 1, total_sales: 96200, cash_sales: 25000, cash_in: 60000, cash_out: 45000,
-    non_cash_sales: 71200, difference: -1000,
+    non_cash_sales: 71200, refund_total: 0, cash_refund: 0, difference: -1000,
   });
 
   // transaksi terbaru: hanya order lunas, urut pembayaran terakhir, split bill terbaca

@@ -1,6 +1,6 @@
 import { Icon, Stats, Table } from '../../../components/ui';
 import { formatRupiah, formatRupiahSigned } from '../../../lib/format';
-import { PAYMENT_METHOD_META, type DailyReport } from './data';
+import { PAYMENT_METHOD_META, formatTimeWib, type DailyReport } from './data';
 
 function BreakdownRow({ label, value }: { label: string; value: string }) {
   return (
@@ -29,7 +29,7 @@ export default function DailyReportView({ report, date, onDateChange }: {
       <section className="card flex flex-wrap items-end justify-between gap-2 p-3">
         <div>
           <h2 className="font-bold">Penjualan Harian</h2>
-          <p className="text-[11px] text-slate-500">Order lunas menurut waktu pembayaran terakhir (WIB).</p>
+          <p className="text-[11px] text-slate-500">Order lunas menurut waktu pembayaran terakhir (WIB), tanpa order yang sudah direfund.</p>
         </div>
         <div className="flex items-center gap-1.5">
           <label htmlFor="report-date" className="text-xs font-semibold text-slate-600">Tanggal</label>
@@ -158,6 +158,37 @@ export default function DailyReportView({ report, date, onDateChange }: {
           </section>
         </div>
       </div>
+
+      {report.refunds.length > 0 && (
+        <section className="card overflow-hidden" aria-labelledby="daily-refunds-title">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 p-3">
+            <div>
+              <h2 id="daily-refunds-title" className="font-bold">Refund pada Tanggal Ini</h2>
+              <p className="text-[11px] text-slate-500">Order lunas yang dikembalikan dananya; tidak dihitung dalam penjualan di atas.</p>
+            </div>
+            <span className="text-[11px] text-slate-500">{report.refunds.length} refund</span>
+          </div>
+          <Table
+            head={['Waktu', 'Struk', 'Metode', 'Alasan', 'Kasir', 'Disetujui', 'Nominal']}
+            rows={report.refunds.map((r) => {
+              const meta = PAYMENT_METHOD_META[r.method];
+              return [
+                <div key="waktu">
+                  <p className="font-semibold">{formatTimeWib(r.created_at)}</p>
+                </div>,
+                r.receipt_no,
+                <span key="metode" className="flex items-center gap-1.5">
+                  <Icon name={meta.icon} className="text-primary" />{meta.label}
+                </span>,
+                <span key="alasan" className="block max-w-xs whitespace-normal">{r.reason}</span>,
+                r.employee_name,
+                r.approved_by_name,
+                <span key="nominal" className="font-semibold tabular-nums text-red-600">−{formatRupiah(r.amount)}</span>,
+              ];
+            })}
+          />
+        </section>
+      )}
     </div>
   );
 }

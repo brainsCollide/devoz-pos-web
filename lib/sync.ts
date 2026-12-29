@@ -1,6 +1,7 @@
 import { tx, type Q } from './db.ts';
 import { need, HttpError } from './error.ts';
 import { calcOrderTotals } from './totals.ts';
+import { loadSubscription } from './subscription.ts';
 import type { Session } from './auth.ts';
 
 export type Op = { id: string; type: string; data: any };
@@ -36,14 +37,20 @@ async function recalc(q: Q, orderId: string) {
   });
   const [p] = await q('select coalesce(sum(amount),0)::float8 as paid from payments where order_id=$1', [orderId]);
   const [n] = await q('select count(*)::int as n from order_items where order_id=$1 and voided_by is null', [orderId]);
-  const status = n.n === 0 && p.paid === 0 ? 'void' : p.paid >= total ? 'paid' : 'open';
+  const status = o.status === 'refunded' ? 'refunded' : n.n === 0 && p.paid === 0 ? 'void' : p.paid >= total ? 'paid' : 'open';
   await q('update orders set total=$2, status=$3 where id=$1', [orderId, total, status]);
 }
 
 async function ownOrder(q: Q, id: string, outlet: string) {
-  const [o] = await q('select id,status from orders where id=$1 and outlet_id=$2 for update', [id, outlet]);
+  const [o] = await q('select id,status,total from orders where id=$1 and outlet_id=$2 for update', [id, outlet]);
   need(o, 'order tidak ditemukan', 404);
   return o;
+}
+
+// Kembalikan stok yang terpotong oleh item ini (pemakaian resep item & tambahan).
+async function restoreItemStock(q: Q, itemId: string, reason: string) {
+  await q(`insert into stock_movements(tenant_id,ingredient_id,qty,reason,order_item_id)
+    select tenant_id,ingredient_id,-qty,$2,order_item_id from stock_movements where order_item_id=$1 and reason='sale'`, [itemId, reason]);
 }
 
 // void dan diskon wajib disetujui karyawan aktif berperan owner
@@ -102,7 +109,8 @@ async function apply(q: Q, s: Session, { type, data: d }: Op) {
       return recalc(q, d.orderId);
     }
     case 'payment.add': {
-      await ownOrder(q, d.orderId, outlet);
+      const o = await ownOrder(q, d.orderId, outlet);
+      need(o.status !== 'refunded', 'order sudah direfund', 409);
       // uang sudah diterima di kasir, jadi selalu dicatat
       await q('insert into payments(tenant_id,id,order_id,shift_id,device_id,method,amount,paid_at) values($1,$2,$3,$4,$5,$6,$7,$8)',
         [t, d.id, d.orderId, d.shiftId ?? null, s.d, d.method, d.amount, d.at]);
@@ -113,12 +121,49 @@ async function apply(q: Q, s: Session, { type, data: d }: Op) {
       need(o.status === 'open', 'order sudah selesai', 409);
       need(d.reason, 'alasan wajib diisi');
       const approvedBy = await ownerApprover(q, d.approvedBy);
-      const r = await q('update order_items set voided_by=$3, void_reason=$4 where id=$1 and order_id=$2 and voided_by is null returning id',
-        [d.itemId, d.orderId, approvedBy, d.reason]);
+      const r = await q('update order_items set voided_by=$3, void_reason=$4, voided_at=$5 where id=$1 and order_id=$2 and voided_by is null returning id',
+        [d.itemId, d.orderId, approvedBy, d.reason, d.at ?? new Date().toISOString()]);
       need(r.length, 'item tidak ditemukan atau sudah batal', 409);
-      if (d.stock === 'return') await q(`insert into stock_movements(tenant_id,ingredient_id,qty,reason,order_item_id)
-        select tenant_id,ingredient_id,-qty,'void_return',order_item_id from stock_movements where order_item_id=$1 and reason='sale'`, [d.itemId]);
+      // Stok yang sudah dipotong selalu dikembalikan dulu; barang terbuang lalu dicatat sebagai pemakaian (net nol).
+      await restoreItemStock(q, d.itemId, 'void_return');
+      if (d.stock !== 'return') {
+        await q(`insert into stock_movements(tenant_id,ingredient_id,qty,reason,order_item_id)
+          select tenant_id,ingredient_id,-qty,'void_discard',order_item_id from stock_movements where order_item_id=$1 and reason='void_return'`, [d.itemId]);
+      }
       return recalc(q, d.orderId);
+    }
+    case 'order.refund': {
+      const o = await ownOrder(q, d.orderId, outlet);
+      need(o.status === 'paid', 'hanya order lunas yang bisa direfund', 409);
+      const reason = typeof d.reason === 'string' ? d.reason.trim() : '';
+      need(reason.length >= 1 && reason.length <= 200, 'alasan refund wajib diisi (maks. 200 karakter)');
+      const method = d.method ?? 'cash';
+      need(method === 'cash' || method === 'qris' || method === 'transfer', 'metode refund tidak dikenal');
+      const approvedBy = await ownerApprover(q, d.approvedBy);
+      const [emp] = await q('select id from employees where id=$1 and active', [d.employeeId]);
+      need(emp, 'petugas tidak ditemukan');
+      let shiftId: string | null = null;
+      if (d.shiftId) {
+        const [shift] = await q('select closed_at from shifts where id=$1 and outlet_id=$2', [d.shiftId, outlet]);
+        need(shift, 'shift tidak ditemukan', 404);
+        need(shift.closed_at === null, 'shift sudah ditutup', 409);
+        shiftId = d.shiftId;
+      }
+      need(Number.isInteger(o.total) && o.total > 0, 'total order tidak valid untuk direfund', 409);
+      const stock = d.stock === 'return' ? 'return' : 'discard';
+      await q(`insert into refunds(tenant_id,id,order_id,outlet_id,shift_id,device_id,employee_id,approved_by,method,amount,stock,reason,created_at)
+        values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        [t, d.id, d.orderId, outlet, shiftId, s.d, emp.id, approvedBy, method, o.total, stock, reason, d.at ?? new Date().toISOString()]);
+      const r = await q("update orders set status='refunded' where id=$1 and status='paid' returning id", [d.orderId]);
+      need(r.length, 'order sudah direfund', 409);
+      if (stock === 'return') {
+        await q(`insert into stock_movements(tenant_id,ingredient_id,qty,reason,order_item_id)
+          select m.tenant_id, m.ingredient_id, -m.qty, 'refund_return', m.order_item_id
+          from stock_movements m
+          join order_items oi on oi.tenant_id = m.tenant_id and oi.id = m.order_item_id
+          where oi.order_id = $1 and oi.voided_by is null and m.reason = 'sale'`, [d.orderId]);
+      }
+      return;
     }
     default: throw new HttpError(400, 'jenis operasi tidak dikenal');
   }
@@ -127,6 +172,8 @@ async function apply(q: Q, s: Session, { type, data: d }: Op) {
 /** Satu operasi = satu transaksi. op.id yang sama tidak pernah diterapkan dua kali. */
 export async function push(s: Session, ops: Op[]) {
   need(Array.isArray(ops) && ops.length <= 100, 'ops maksimal 100');
+  const subscription = await tx(s.t, (q) => loadSubscription(q, s.t));
+  need(subscription.state !== 'expired', 'masa langganan sudah berakhir; hubungi pemilik untuk memperpanjang', 402);
   const results = [];
   for (const op of ops) {
     try {
