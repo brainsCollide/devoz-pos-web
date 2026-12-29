@@ -38,6 +38,24 @@ export type OutletInput = {
   receiptFooter: string;
 };
 
+export type Ingredient = {
+  id: string;
+  name: string;
+  unit: string;
+  min_qty: number;
+  active: boolean;
+  stock: number;
+};
+
+export type IngredientInput = {
+  id?: string;
+  name: string;
+  unit: string;
+  minQty: number;
+};
+
+export type StockAdjustInput = { id: string; qty: number; reason: string };
+
 export type ProductInput = {
   id?: string;
   name: string;

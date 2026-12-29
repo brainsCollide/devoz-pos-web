@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { ApiError, ownerApi } from '../../lib/server-api';
 import type { DailyReport } from './laporan/data';
-import type { Ingredient, RecentOrder } from './ringkasan/data';
+import type { Ingredient } from '../../lib/dashboard-types';
+import type { RecentOrder } from './ringkasan/data';
 import SummaryView from './ringkasan/summary-view';
 
 export const metadata: Metadata = {

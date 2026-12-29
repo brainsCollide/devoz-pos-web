@@ -3,11 +3,10 @@ import Link from 'next/link';
 import { Badge, Icon, PageHeader, Stats, Table } from '../../../components/ui';
 import { downloadCsv } from '../../../lib/csv';
 import { formatRupiah } from '../../../lib/format';
+import type { Ingredient } from '../../../lib/dashboard-types';
+import { formatStock, isLowStock } from '../../../lib/inventory';
 import { PAYMENT_METHOD_META, formatTimeWib, type DailyReport, type PaymentMethod } from '../laporan/data';
-import {
-  compareToYesterday, formatStock, isLowStock, wibDate, wibDayMonth,
-  type Ingredient, type RecentOrder,
-} from './data';
+import { compareToYesterday, wibDate, wibDayMonth, type RecentOrder } from './data';
 
 type SummaryViewProps = {
   today: string;
