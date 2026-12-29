@@ -1,5 +1,6 @@
 import type { Q } from './db.ts';
 import { need } from './error.ts';
+import { calcOrderTotals } from './totals.ts';
 
 const TZ = 'Asia/Jakarta';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -24,25 +25,6 @@ export function parseLimit(value: string | null, fallback: number, max: number):
   const n = Number(value);
   need(n >= 1 && n <= max, `limit harus 1-${max}`);
   return n;
-}
-
-export type OrderTotalsInput = {
-  subtotal: number;
-  discount: number;
-  serviceBp: number;
-  taxBp: number;
-  taxInclusive: boolean;
-  roundTo: number;
-};
-
-// Urutan hitung sama dengan recalc di lib/sync.ts:
-// subtotal - diskon, + service charge, + pajak, lalu pembulatan.
-export function calcOrderTotals(o: OrderTotalsInput) {
-  const base = Math.max(0, o.subtotal - o.discount);
-  const service = Math.round((base * o.serviceBp) / 10000);
-  const tax = o.taxInclusive ? 0 : Math.round(((base + service) * o.taxBp) / 10000);
-  const total = Math.round((base + service + tax) / o.roundTo) * o.roundTo;
-  return { service, tax, rounding: total - (base + service + tax), total };
 }
 
 /**
