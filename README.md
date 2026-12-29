@@ -2,8 +2,8 @@
 
 ## Jalankan
 1. `npm install`, salin `.env.example` ke `.env`, isi nilainya.
-2. Buat database `pos`, lalu `node --env-file=.env scripts/migrate.mjs`.
-3. Di psql: `create role pos_app login password '...';` lalu jalankan `db/grants.sql`.
+2. Di psql sebagai admin: `create role pos_app login password '...';` lalu buat database `pos`.
+3. `node --env-file=.env scripts/migrate.mjs` — menjalankan `db/schema.sql`, migrasi bernomor (`db/002_security.sql`), lalu `db/grants.sql` bila role `pos_app` sudah ada. Jalankan sekali di database kosong.
 4. `npm run dev` · tes: `npm test`
 
 ## Endpoint (/api/v1, header `Authorization: Bearer <token>`)
