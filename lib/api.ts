@@ -4,6 +4,7 @@ import { push } from './sync.ts';
 import { dailyReport, shiftReport, recentOrders, parseDate, parseOutlet, parseLimit } from './reports.ts';
 import { need, HttpError } from './error.ts';
 import { EMPLOYEE_ROLES, isEmployeeRole } from './employees.ts';
+import { isUuid } from './validate.ts';
 
 // kolom yang boleh ditulis per resource (mencegah tenant_id dll. ditimpa)
 const RES: Record<string, { table: string; cols: string[] }> = {
@@ -16,10 +17,11 @@ const RES: Record<string, { table: string; cols: string[] }> = {
   employees: { table: 'employees', cols: ['name', 'role', 'pin_hash', 'active'] },
 };
 const EMP = 'id,name,role,active';
+const TBL = 'id,outlet_id,area,name,active';
 
 async function crud(q: Q, s: Session, method: string, name: string, id: string | undefined, body: any) {
   const r = RES[name];
-  const out = name === 'employees' ? EMP : '*';
+  const out = name === 'employees' ? EMP : name === 'tables' ? TBL : '*';
   if (method === 'GET') {
     if (name === 'ingredients') return q(`select i.*, coalesce((select sum(qty) from stock_movements m where m.ingredient_id=i.id),0)::float8 as stock from ingredients i order by name`);
     return q(`select ${out} from ${r.table} order by name`);
@@ -40,6 +42,24 @@ async function crud(q: Q, s: Session, method: string, name: string, id: string |
     if (body.name !== undefined) need(typeof body.name === 'string' && body.name.trim().length >= 1 && body.name.length <= 120, 'nama wajib diisi (maks. 120 karakter)');
     if (body.role !== undefined) need(isEmployeeRole(body.role), `peran harus salah satu dari: ${EMPLOYEE_ROLES.join(', ')}`);
     if (method === 'POST' && !id) need(body.pin_hash !== undefined, 'PIN wajib diisi');
+  }
+  if (name === 'tables') {
+    if (body.name !== undefined) {
+      need(typeof body.name === 'string' && body.name.trim().length >= 1 && body.name.trim().length <= 120, 'nama meja wajib diisi (maks. 120 karakter)');
+      body.name = body.name.trim();
+    }
+    if (body.area !== undefined) {
+      need(typeof body.area === 'string' && body.area.trim().length <= 60, 'nama area maks. 60 karakter');
+      body.area = body.area.trim();
+    }
+    if (body.outlet_id !== undefined) need(isUuid(body.outlet_id), 'outlet tidak valid');
+    if (body.active !== undefined) need(typeof body.active === 'boolean', 'status aktif harus true atau false');
+    if (method === 'POST' && !id) {
+      need(body.name !== undefined, 'nama meja wajib diisi');
+      need(body.outlet_id !== undefined, 'outlet wajib dipilih');
+      const [outlet] = await q('select 1 from outlets where id=$1', [body.outlet_id]);
+      need(outlet, 'outlet tidak ditemukan');
+    }
   }
   const cols = r.cols.filter((c) => body[c] !== undefined);
   need(cols.length, 'tidak ada data');
