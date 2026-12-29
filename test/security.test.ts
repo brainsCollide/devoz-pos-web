@@ -35,10 +35,13 @@ test('login dibatasi, sesi bisa dicabut, shift dan laporan benar', async () => {
     op('shift.close', { id: shiftId, countedCash: 119000, at }),
   ] });
   assert.ok(sync.body.results.every((r: any) => r.ok));
-  const [shift] = (await call('GET', 'reports/shifts', owner)).body;
+  const [shift] = (await call('GET', 'reports/shifts?from=2026-01-01&to=2026-01-01', owner)).body.shifts;
   assert.equal(shift.expected_cash, 120000);
   assert.equal(shift.counted_cash, 119000);
-  assert.deepEqual((await call('GET', 'reports/daily?date=2026-01-01', owner)).body, [{ method: 'cash', count: 1, amount: 20000 }]);
+  assert.equal(shift.difference, -1000);
+  const daily = (await call('GET', 'reports/daily?date=2026-01-01', owner)).body;
+  assert.equal(daily.summary.total, 20000);
+  assert.deepEqual(daily.methods, [{ method: 'cash', count: 1, amount: 20000 }]);
 
   // cabut sesi
   assert.equal((await call('POST', 'auth/logout-all', owner)).status, 200);

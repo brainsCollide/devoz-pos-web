@@ -1,6 +1,7 @@
 import { tx, type Q } from './db.ts';
 import { sign, verify, hash, check, type Session } from './auth.ts';
 import { push } from './sync.ts';
+import { dailyReport, shiftReport, parseDate, parseOutlet } from './reports.ts';
 import { need, HttpError } from './error.ts';
 
 // kolom yang boleh ditulis per resource (mencegah tenant_id dll. ditimpa)
@@ -133,14 +134,16 @@ async function route(method: string, path: string[], s: Session | null, body: an
       await q('insert into stock_movements(tenant_id,ingredient_id,qty,reason) values($1,$2,$3,$4)', [s.t, id, body.qty, body.reason]);
       return { ok: true };
     }
-    if (a === 'reports' && id === 'shifts') return q(`select s.id, s.opened_at, s.closed_at, s.opening_cash, s.counted_cash,
-      (s.opening_cash + coalesce(sum(p.amount) filter (where p.method='cash'),0))::float8 as expected_cash
-      from shifts s left join payments p on p.shift_id=s.id group by s.tenant_id,s.id order by s.opened_at desc limit 50`);
-    if (a === 'reports' && id === 'daily') {
-      const date = url.searchParams.get('date');
-      need(date, 'date wajib (YYYY-MM-DD)');
-      return q(`select method, count(*)::int as count, sum(amount)::float8 as amount from payments
-        where (paid_at at time zone 'Asia/Jakarta')::date=$1::date group by method`, [date]);
+    if (a === 'reports') {
+      need(s.role === 'owner', 'laporan hanya untuk owner', 403);
+      const outletId = parseOutlet(url.searchParams.get('outlet_id'));
+      if (id === 'daily') return dailyReport(q, { date: parseDate(url.searchParams.get('date'), 'date'), outletId });
+      if (id === 'shifts') return shiftReport(q, {
+        from: parseDate(url.searchParams.get('from'), 'from'),
+        to: parseDate(url.searchParams.get('to'), 'to'),
+        outletId,
+      });
+      throw new HttpError(404, 'tidak ditemukan');
     }
     need(RES[a], 'tidak ditemukan', 404);
     return crud(q, s, method, a, id, body);
