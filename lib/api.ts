@@ -3,6 +3,7 @@ import { sign, verify, hash, check, type Session } from './auth.ts';
 import { push } from './sync.ts';
 import { dailyReport, shiftReport, recentOrders, parseDate, parseOutlet, parseLimit } from './reports.ts';
 import { need, HttpError } from './error.ts';
+import { EMPLOYEE_ROLES, isEmployeeRole } from './employees.ts';
 
 // kolom yang boleh ditulis per resource (mencegah tenant_id dll. ditimpa)
 const RES: Record<string, { table: string; cols: string[] }> = {
@@ -32,9 +33,14 @@ async function crud(q: Q, s: Session, method: string, name: string, id: string |
     need(Number.isInteger(body.min_qty) && body.min_qty >= 0 && body.min_qty <= 1_000_000_000, 'min_qty harus bilangan bulat ≥ 0');
   }
   if (name === 'employees' && body.pin !== undefined) {
-    need(/^\d{4,6}$/.test(body.pin), 'PIN 4-6 angka');
+    need(typeof body.pin === 'string' && /^\d{4,6}$/.test(body.pin), 'PIN 4-6 angka');
     body.pin_hash = hash(body.pin);
   } else delete body.pin_hash;
+  if (name === 'employees') {
+    if (body.name !== undefined) need(typeof body.name === 'string' && body.name.trim().length >= 1 && body.name.length <= 120, 'nama wajib diisi (maks. 120 karakter)');
+    if (body.role !== undefined) need(isEmployeeRole(body.role), `peran harus salah satu dari: ${EMPLOYEE_ROLES.join(', ')}`);
+    if (method === 'POST' && !id) need(body.pin_hash !== undefined, 'PIN wajib diisi');
+  }
   const cols = r.cols.filter((c) => body[c] !== undefined);
   need(cols.length, 'tidak ada data');
   const vals = cols.map((c) => body[c]);

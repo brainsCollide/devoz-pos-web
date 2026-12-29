@@ -40,13 +40,17 @@ Sudah tersambung ke API:
   Stok dihitung dari jumlah `stock_movements` per bahan; status menipis bila stok ≤ `min_qty`.
 - Ringkasan: total penjualan, transaksi, rata-rata struk, item terjual (hari ini vs kemarin), tren per jam,
   stok bahan menipis, transaksi lunas terbaru, plus export CSV ringkasan.
+- Karyawan: tambah/ubah/nonaktifkan karyawan, peran (`owner`, `kasir`, `pelayan`), filter peran & status, pencarian, paginasi.
+  PIN 4–6 angka wajib saat menambah karyawan dan opsional saat mengubah (dikosongkan = PIN lama tetap); API menyimpan hash
+  dan tidak pernah mengembalikan `pin_hash` (`GET/POST/PUT/DELETE /employees`). Owner aktif terakhir tidak bisa dinonaktifkan
+  atau diturunkan perannya karena void butuh persetujuan owner.
 
 Cara kerjanya: halaman server memanggil `ownerApi()` di `lib/server-api.ts` memakai token sesi owner dari cookie httpOnly;
 perubahan data lewat server action (`actions.ts` di folder halaman) yang memvalidasi input lalu memanggil API yang sama, sehingga aturan RLS tetap berlaku.
-Halaman Inventori Bahan, Meja & Area, dan Karyawan masih memakai data contoh.
+Halaman Meja & Area masih memakai data contoh.
 
 ## Belum ada
-Tampilan persis Stitch, sambungan API untuk Meja & Area/Karyawan, halaman daftar owner di dashboard (pendaftaran saat ini lewat `/register`),
+Tampilan persis Stitch, sambungan API untuk Meja & Area, halaman daftar owner di dashboard (pendaftaran saat ini lewat `/register`),
 varian/tambahan, refund, kas masuk/keluar, upload gambar, pengaturan metode pembayaran dan langganan,
 reset password, dark mode.
 
