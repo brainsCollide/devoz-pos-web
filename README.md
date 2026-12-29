@@ -2,8 +2,8 @@
 
 ## Jalankan
 1. `npm install`, salin `.env.example` ke `.env`, isi nilainya.
-2. Di psql sebagai admin: `create role pos_app login password '...';` lalu buat database `pos`.
-3. `node --env-file=.env scripts/migrate.mjs` — menjalankan `db/schema.sql`, migrasi bernomor (`db/002_security.sql`), lalu `db/grants.sql` bila role `pos_app` sudah ada. Jalankan sekali di database kosong.
+2. Buat database `pos` di psql sebagai admin.
+3. `node --env-file=.env scripts/migrate.mjs` — membuat role `pos_app` (tanpa login, tanpa bypass RLS) bila belum ada, lalu menjalankan `db/schema.sql`, migrasi bernomor (`db/002_security.sql`), dan `db/grants.sql`. Jalankan sekali di database kosong.
 4. `npm run dev` · tes: `npm test`
 
 ## Endpoint (/api/v1, header `Authorization: Bearer <token>`)
@@ -36,7 +36,8 @@ refund, kas masuk/keluar, upload gambar, pengaturan metode pembayaran dan langga
 laporan, reset password, dark mode.
 
 ## Catatan keamanan
-- Aplikasi harus konek sebagai `pos_app`, bukan superuser (RLS tidak berlaku untuk superuser).
+- Koneksi `DATABASE_URL` milik pemilik database, tetapi tiap transaksi aplikasi menjalankan `set local role pos_app`
+  (tanpa superuser/bypass RLS) sehingga kebijakan RLS tetap berlaku. Jangan ganti ke role yang punya `BYPASSRLS`.
 - sync/pull mengirim hash PIN untuk verifikasi offline; PIN pendek bisa ditebak bila perangkat dibongkar.
 - Buat minimal satu karyawan role `owner` agar void bisa disetujui.
 
