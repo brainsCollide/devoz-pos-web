@@ -1,4 +1,4 @@
-import { Badge, Chips, Icon, PageHeader, Stats, type Tone } from '../../components/ui';
+import { Badge, Chips, Icon, PageHeader, Stats, type Tone } from '../../../components/ui';
 
 type Status = 'Terisi' | 'Kosong' | 'Reservasi';
 const TONE: Record<Status, Tone> = { Terisi: 'red', Kosong: 'green', Reservasi: 'amber' };

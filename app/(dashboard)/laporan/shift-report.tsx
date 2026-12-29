@@ -1,5 +1,5 @@
-import { Badge, Icon, Item, Stats, Table } from '../../components/ui';
-import { formatRupiah, formatRupiahSigned } from '../../lib/format';
+import { Badge, Icon, Item, Stats, Table } from '../../../components/ui';
+import { formatRupiah, formatRupiahSigned } from '../../../lib/format';
 import { formatTimeWib, type ShiftReport, type ShiftRow } from './data';
 
 function Difference({ shift }: { shift: ShiftRow }) {

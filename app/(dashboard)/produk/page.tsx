@@ -1,4 +1,4 @@
-import { Actions, Badge, Chips, Icon, Item, PageHeader, Pagination, Search, Stats, Table, type Tone } from '../../components/ui';
+import { Actions, Badge, Chips, Icon, Item, PageHeader, Pagination, Search, Stats, Table, type Tone } from '../../../components/ui';
 
 const PRODUCTS: [string, string, string, string, string, Tone][] = [
   ['Kopi Susu Gula Aren', 'KSS-001', 'Minuman', 'Rp 22.000', 'Tersedia (45)', 'green'],

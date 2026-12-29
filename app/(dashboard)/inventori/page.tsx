@@ -1,4 +1,4 @@
-import { Actions, Badge, Chips, Icon, Item, PageHeader, Pagination, Stats, Table } from '../../components/ui';
+import { Actions, Badge, Chips, Icon, Item, PageHeader, Pagination, Stats, Table } from '../../../components/ui';
 
 const ITEMS = [
   ['Telur Ayam Negeri', 'Peti (15 kg)', 'SKU-EGG-01', 'Produk Susu & Telur', '45 Peti', 'Rp 450.000'],

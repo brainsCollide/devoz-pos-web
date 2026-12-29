@@ -1,4 +1,4 @@
-import { Actions, Badge, Chips, Icon, Item, PageHeader, Pagination, Stats, Table } from '../../components/ui';
+import { Actions, Badge, Chips, Icon, Item, PageHeader, Pagination, Stats, Table } from '../../../components/ui';
 
 const STAFF = [
   ['Siti Rahmawati', 'EMP-001', 'Kasir Senior', 'Pagi (08:00 - 16:00)'],
