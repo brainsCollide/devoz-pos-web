@@ -77,12 +77,12 @@ export default function ReportsView({
       ]);
     } else if (tab === 'shift' && shifts) {
       downloadCsv(`rekap-shift-${shifts.from}_${shifts.to}.csv`, [
-        ['Outlet', 'Kasir', 'Dibuka', 'Ditutup', 'Modal Awal (Rp)', 'Penjualan (Rp)', 'Tunai (Rp)', 'Non-tunai (Rp)', 'Kas Seharusnya (Rp)', 'Kas Fisik (Rp)', 'Selisih (Rp)', 'Status'],
+        ['Outlet', 'Kasir', 'Dibuka', 'Ditutup', 'Modal Awal (Rp)', 'Penjualan (Rp)', 'Tunai (Rp)', 'Kas Masuk (Rp)', 'Kas Keluar (Rp)', 'Non-tunai (Rp)', 'Kas Seharusnya (Rp)', 'Kas Fisik (Rp)', 'Selisih (Rp)', 'Status'],
         ...shifts.shifts.map((s) => [
           s.outlet_name, s.cashier_name, s.opened_at, s.closed_at ?? '', s.opening_cash, s.total_sales,
-          s.cash_sales, s.non_cash_sales, s.expected_cash, s.counted_cash ?? '', s.difference ?? '', s.closed_at ? 'Ditutup' : 'Berjalan',
+          s.cash_sales, s.cash_in, s.cash_out, s.non_cash_sales, s.expected_cash, s.counted_cash ?? '', s.difference ?? '', s.closed_at ? 'Ditutup' : 'Berjalan',
         ]),
-        ['Total', '', '', '', '', shifts.totals.total_sales, shifts.totals.cash_sales, shifts.totals.non_cash_sales, '', '', shifts.totals.difference, ''],
+        ['Total', '', '', '', '', shifts.totals.total_sales, shifts.totals.cash_sales, shifts.totals.cash_in, shifts.totals.cash_out, shifts.totals.non_cash_sales, '', '', shifts.totals.difference, ''],
       ]);
     }
   }

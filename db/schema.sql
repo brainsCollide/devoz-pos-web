@@ -22,6 +22,10 @@ create table product_groups(tenant_id uuid not null, product_id uuid not null, g
 create table modifier_recipes(tenant_id uuid not null, modifier_id uuid not null, ingredient_id uuid not null, qty int not null check(qty<>0), primary key(tenant_id,modifier_id,ingredient_id), foreign key(tenant_id,modifier_id) references modifiers(tenant_id,id), foreign key(tenant_id,ingredient_id) references ingredients(tenant_id,id));
 create table shifts(tenant_id uuid not null, id uuid not null, outlet_id uuid not null, opened_by uuid not null, opening_cash int not null check(opening_cash>=0), opened_at timestamptz not null, closed_at timestamptz, counted_cash int,
   primary key(tenant_id,id), foreign key(tenant_id,outlet_id) references outlets(tenant_id,id), foreign key(tenant_id,opened_by) references employees(tenant_id,id));
+create table cash_movements(tenant_id uuid not null, id uuid not null, shift_id uuid not null, type text not null check(type in('in','out')), amount int not null check(amount>0),
+  reason text not null check(char_length(btrim(reason)) between 1 and 200), created_at timestamptz not null,
+  primary key(tenant_id,id), foreign key(tenant_id,shift_id) references shifts(tenant_id,id));
+create index cash_movements_shift_idx on cash_movements(tenant_id,shift_id);
 create table orders(tenant_id uuid not null, id uuid not null, outlet_id uuid not null, table_id uuid, employee_id uuid not null, receipt_no text not null,
   service_bp int not null, tax_bp int not null, tax_inclusive boolean not null, round_to int not null check(round_to>0), discount int not null default 0 check(discount>=0),
   total int not null default 0, status text not null default 'open' check(status in('open','paid','void')), created_at timestamptz not null,
@@ -37,7 +41,7 @@ create table stock_movements(id bigserial primary key, tenant_id uuid not null, 
 create table sync_ops(tenant_id uuid not null, op_id uuid not null, created_at timestamptz not null default now(), primary key(tenant_id,op_id));
 
 do $$ declare t text; begin
-  foreach t in array array['outlets','employees','categories','products','dining_tables','ingredients','recipes','shifts','orders','order_items','payments','stock_movements','sync_ops','modifier_groups','modifiers','product_groups','modifier_recipes','order_item_modifiers'] loop
+  foreach t in array array['outlets','employees','categories','products','dining_tables','ingredients','recipes','shifts','cash_movements','orders','order_items','payments','stock_movements','sync_ops','modifier_groups','modifiers','product_groups','modifier_recipes','order_item_modifiers'] loop
     execute format('alter table %I enable row level security', t);
     execute format('create policy iso on %I using (tenant_id = nullif(current_setting(''app.tenant'',true),'''')::uuid)', t);
   end loop;

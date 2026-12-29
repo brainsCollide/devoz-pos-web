@@ -1,11 +1,21 @@
 import { Badge, Icon, Item, Stats, Table } from '../../../components/ui';
 import { formatRupiah, formatRupiahSigned } from '../../../lib/format';
-import { formatTimeWib, type ShiftReport, type ShiftRow } from './data';
+import { formatDateWib, formatTimeWib, type ShiftReport, type ShiftRow } from './data';
 
 function Difference({ shift }: { shift: ShiftRow }) {
   if (shift.difference === null) return <Badge tone="gray">—</Badge>;
   if (shift.difference === 0) return <Badge tone="green">Sesuai</Badge>;
   return <Badge tone={shift.difference < 0 ? 'red' : 'amber'}>{formatRupiahSigned(shift.difference)}</Badge>;
+}
+
+function CashMutation({ shift }: { shift: ShiftRow }) {
+  if (shift.cash_in === 0 && shift.cash_out === 0) return <span className="text-slate-400">—</span>;
+  return (
+    <div>
+      {shift.cash_in > 0 && <p className="font-semibold tabular-nums text-emerald-700">+{formatRupiah(shift.cash_in)}</p>}
+      {shift.cash_out > 0 && <p className="font-semibold tabular-nums text-red-600">−{formatRupiah(shift.cash_out)}</p>}
+    </div>
+  );
 }
 
 export default function ShiftReportView({ report, from, to, onFromChange, onToChange }: {
@@ -16,6 +26,7 @@ export default function ShiftReportView({ report, from, to, onFromChange, onToCh
   onToChange: (value: string) => void;
 }) {
   const { shifts, totals } = report;
+  const cashMovements = report.cash_movements ?? [];
   const closedCount = totals.shifts - totals.open;
 
   return (
@@ -43,7 +54,12 @@ export default function ShiftReportView({ report, from, to, onFromChange, onToCh
 
       <Stats items={[
         { label: 'Penjualan Shift', value: formatRupiah(totals.total_sales), icon: 'payments', note: `${totals.shifts} shift · ${closedCount} ditutup` },
-        { label: 'Penerimaan Tunai', value: formatRupiah(totals.cash_sales), icon: 'account_balance_wallet', note: 'Masuk ke laci kas' },
+        {
+          label: 'Penerimaan Tunai',
+          value: formatRupiah(totals.cash_sales),
+          icon: 'account_balance_wallet',
+          note: `Masuk ${formatRupiah(totals.cash_in)} · Keluar ${formatRupiah(totals.cash_out)}`,
+        },
         {
           label: 'Selisih Kas',
           value: formatRupiahSigned(totals.difference),
@@ -59,10 +75,10 @@ export default function ShiftReportView({ report, from, to, onFromChange, onToCh
         ) : (
           <>
             <p className="px-3 pt-2 text-[11px] text-slate-500 lg:hidden">
-              Geser tabel ke samping untuk melihat kas fisik, selisih, dan status.
+              Geser tabel ke samping untuk melihat mutasi kas, kas fisik, selisih, dan status.
             </p>
             <Table
-              head={['Kasir', 'Waktu', 'Modal Awal', 'Penjualan', 'Kas Seharusnya', 'Kas Fisik', 'Selisih', 'Status']}
+              head={['Kasir', 'Waktu', 'Modal Awal', 'Penjualan', 'Kas Masuk / Keluar', 'Kas Seharusnya', 'Kas Fisik', 'Selisih', 'Status']}
               rows={shifts.map((s) => [
                 <Item key="kasir" name={s.cashier_name} sub={s.outlet_name} />,
                 <div key="waktu">
@@ -74,6 +90,7 @@ export default function ShiftReportView({ report, from, to, onFromChange, onToCh
                   <p className="font-semibold tabular-nums">{formatRupiah(s.total_sales)}</p>
                   <p className="text-[11px] text-slate-500">Tunai {formatRupiah(s.cash_sales)}</p>
                 </div>,
+                <CashMutation key="mutasi" shift={s} />,
                 formatRupiah(s.expected_cash),
                 <div key="fisik">
                   {s.counted_cash === null ? (
@@ -96,6 +113,8 @@ export default function ShiftReportView({ report, from, to, onFromChange, onToCh
               <span className="flex flex-wrap gap-x-4 gap-y-1">
                 <span>Penjualan <b className="tabular-nums">{formatRupiah(totals.total_sales)}</b></span>
                 <span>Tunai <b className="tabular-nums">{formatRupiah(totals.cash_sales)}</b></span>
+                <span>Masuk <b className="tabular-nums">{formatRupiah(totals.cash_in)}</b></span>
+                <span>Keluar <b className="tabular-nums">{formatRupiah(totals.cash_out)}</b></span>
                 <span>
                   Selisih{' '}
                   <b className={`tabular-nums ${totals.difference < 0 ? 'text-red-600' : totals.difference > 0 ? 'text-amber-600' : ''}`}>
@@ -108,9 +127,45 @@ export default function ShiftReportView({ report, from, to, onFromChange, onToCh
         )}
       </section>
 
+      <section className="card overflow-hidden" aria-labelledby="cash-movements-title">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 p-3">
+          <div>
+            <h3 id="cash-movements-title" className="font-bold">Mutasi Kas Shift</h3>
+            <p className="text-[11px] text-slate-500">Kas masuk dan keluar manual yang dicatat selama shift.</p>
+          </div>
+          <span className="text-[11px] text-slate-500">{cashMovements.length} catatan</span>
+        </div>
+        {cashMovements.length === 0 ? (
+          <p className="p-4 text-xs text-slate-500">Belum ada kas masuk atau keluar pada rentang tanggal ini.</p>
+        ) : (
+          <>
+            <p className="px-3 pt-2 text-[11px] text-slate-500 lg:hidden">
+              Geser tabel ke samping untuk melihat nominal dan shift.
+            </p>
+            <Table
+              head={['Waktu', 'Shift', 'Jenis', 'Keterangan', 'Nominal']}
+              rows={cashMovements.map((m) => [
+                <div key="waktu">
+                  <p className="font-semibold">{formatTimeWib(m.created_at)}</p>
+                  <p className="text-[11px] text-slate-500">{formatDateWib(m.created_at)}</p>
+                </div>,
+                <Item key="shift" name={m.cashier_name} sub={m.outlet_name} />,
+                m.type === 'in'
+                  ? <Badge key="jenis" tone="green">Masuk</Badge>
+                  : <Badge key="jenis" tone="red">Keluar</Badge>,
+                <span key="alasan" className="block max-w-xs whitespace-normal">{m.reason}</span>,
+                <span key="nominal" className={`font-semibold tabular-nums ${m.type === 'in' ? 'text-emerald-700' : 'text-red-600'}`}>
+                  {m.type === 'in' ? '+' : '−'}{formatRupiah(m.amount)}
+                </span>,
+              ])}
+            />
+          </>
+        )}
+      </section>
+
       <p className="text-[11px] text-slate-500">
-        Kas seharusnya = modal awal + penerimaan tunai shift. Selisih = kas fisik − kas seharusnya, dihitung hanya untuk
-        shift yang sudah ditutup.
+        Kas seharusnya = modal awal + penerimaan tunai + kas masuk − kas keluar shift. Selisih = kas fisik − kas seharusnya,
+        dihitung hanya untuk shift yang sudah ditutup.
       </p>
     </div>
   );
