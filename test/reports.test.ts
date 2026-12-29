@@ -1,0 +1,142 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises'; import { randomUUID as id } from 'node:crypto';
+import { PGlite } from '@electric-sql/pglite';
+import { setRunner } from '../lib/db.ts'; import { handle } from '../lib/api.ts';
+
+test('laporan harian dan rekap shift: total server, metode, selisih kas, isolasi tenant', async () => {
+  process.env.AUTH_SECRET = 'x'.repeat(40);
+  const db = new PGlite();
+  const sql = (f: string) => readFile('db/' + f, 'utf8');
+  await db.exec(await sql('schema.sql'));
+  await db.exec('create role pos_app;' + await sql('grants.sql') + await sql('002_security.sql') + 'set role pos_app;');
+  setRunner((tenant, fn) => db.transaction(async (c) => {
+    await c.query("select set_config('app.tenant',$1,true)", [tenant ?? '']);
+    return fn(async (s, p) => (await c.query(s, p as any[])).rows as any[]);
+  }) as any);
+
+  const call = async (method: string, path: string, token?: string, body?: unknown) => {
+    const r = await handle(new Request('http://x/api/v1/' + path, { method, headers: token ? { authorization: 'Bearer ' + token } : {}, body: body ? JSON.stringify(body) : undefined }));
+    return { status: r.status, body: await r.json() as any };
+  };
+  const reg = async (email: string, business: string) => (await call('POST', 'auth/register', undefined, { email, password: 'rahasia123', business })).body.token;
+  const owner = await reg('a@x.id', 'Kafe A');
+  const other = await reg('b@x.id', 'Kafe B');
+  const [outlet] = (await call('GET', 'outlets', owner)).body;
+  const post = async (p: string, b: unknown) => (await call('POST', p, owner, b)).body;
+
+  const kasir = await post('employees', { name: 'Sari', role: 'kasir', pin: '1234' });
+  const boss = await post('employees', { name: 'Bos', role: 'owner', pin: '9999' });
+  const kopi = await post('products', { name: 'Kopi', price: 20000 });
+  const roti = await post('products', { name: 'Roti', price: 15000 });
+  const device = (await post('devices', { outlet_id: outlet.id, name: 'K1' })).token;
+  const op = (type: string, data: object) => ({ id: id(), type, data });
+  const send = async (...ops: object[]) => {
+    const res = await call('POST', 'sync/push', device, { ops });
+    assert.ok(res.body.results.every((r: any) => r.ok), JSON.stringify(res.body));
+  };
+
+  const shift1 = id(), shift2 = id();
+  const order1 = id(), order2 = id(), order3 = id(), order4 = id();
+  const at = '2026-12-27T05:00:00Z'; // 12:00 WIB
+  const itemVoid = id();
+  await send(
+    op('shift.open', { id: shift1, employeeId: kasir.id, openingCash: 100000, at: '2026-12-27T01:00:00Z' }),
+    // order 1: service 5%, pajak 10% di luar harga, pembulatan 100, dibayar split tunai + QRIS
+    op('order.create', {
+      id: order1, employeeId: kasir.id, receiptNo: 'K1-1', serviceBp: 500, taxBp: 1000, taxInclusive: false, roundTo: 100, at,
+      items: [{ id: id(), productId: kopi.id, name: 'Kopi', price: 20000, qty: 2 }],
+    }),
+    op('payment.add', { id: id(), orderId: order1, shiftId: shift1, method: 'cash', amount: 20000, at }),
+    op('payment.add', { id: id(), orderId: order1, shiftId: shift1, method: 'qris', amount: 26200, at }),
+    // order 2: diskon 5.000, harga termasuk pajak, satu item di-void
+    op('order.create', {
+      id: order2, employeeId: kasir.id, receiptNo: 'K1-2', serviceBp: 0, taxBp: 0, taxInclusive: true, roundTo: 1, discount: 5000, at,
+      items: [
+        { id: id(), productId: kopi.id, name: 'Kopi', price: 20000, qty: 1 },
+        { id: id(), productId: roti.id, name: 'Roti', price: 15000, qty: 2 },
+        { id: itemVoid, productId: roti.id, name: 'Roti', price: 15000, qty: 1 },
+      ],
+    }),
+    op('item.void', { orderId: order2, itemId: itemVoid, reason: 'salah input', approvedBy: boss.id, stock: 'discard' }),
+    op('payment.add', { id: id(), orderId: order2, shiftId: shift1, method: 'transfer', amount: 45000, at }),
+    op('shift.close', { id: shift1, countedCash: 119000, at: '2026-12-27T10:00:00Z' }),
+    // shift malam masih berjalan, order baru dibayar sebagian
+    op('shift.open', { id: shift2, employeeId: kasir.id, openingCash: 50000, at: '2026-12-27T12:00:00Z' }),
+    op('order.create', {
+      id: order3, employeeId: kasir.id, receiptNo: 'K1-3', serviceBp: 0, taxBp: 0, taxInclusive: false, roundTo: 1, at: '2026-12-27T12:00:00Z',
+      items: [{ id: id(), productId: roti.id, name: 'Roti', price: 15000, qty: 1 }],
+    }),
+    op('payment.add', { id: id(), orderId: order3, shiftId: shift2, method: 'cash', amount: 5000, at: '2026-12-27T12:05:00Z' }),
+    // penjualan tanggal 28 tidak boleh ikut laporan tanggal 27
+    op('order.create', {
+      id: order4, employeeId: kasir.id, receiptNo: 'K1-4', serviceBp: 0, taxBp: 0, taxInclusive: false, roundTo: 1, at: '2026-12-28T02:55:00Z',
+      items: [{ id: id(), productId: roti.id, name: 'Roti', price: 15000, qty: 1 }],
+    }),
+    op('payment.add', { id: id(), orderId: order4, method: 'qris', amount: 15000, at: '2026-12-28T03:00:00Z' }),
+  );
+
+  const daily = (await call('GET', 'reports/daily?date=2026-12-27', owner)).body;
+  assert.deepEqual(daily.summary, {
+    subtotal: 90000, discount: 5000, service: 2000, tax: 4200, rounding: 0,
+    total: 91200, transactions: 2, items_sold: 5, avg_per_transaction: 45600,
+  });
+  assert.deepEqual(daily.hours, [{ hour: 12, transactions: 2, amount: 91200 }]);
+  assert.deepEqual(daily.methods, [
+    { method: 'transfer', count: 1, amount: 45000 },
+    { method: 'qris', count: 1, amount: 26200 },
+    { method: 'cash', count: 1, amount: 20000 },
+  ]);
+  assert.deepEqual(daily.top_products.map((p: any) => [p.name, p.qty, p.amount]), [['Kopi', 3, 60000], ['Roti', 2, 30000]]);
+
+  const next = (await call('GET', 'reports/daily?date=2026-12-28', owner)).body;
+  assert.equal(next.summary.total, 15000);
+  assert.equal(next.summary.transactions, 1);
+  assert.deepEqual(next.methods, [{ method: 'qris', count: 1, amount: 15000 }]);
+  assert.deepEqual(next.hours, [{ hour: 10, transactions: 1, amount: 15000 }]);
+
+  const report = (await call('GET', 'reports/shifts?from=2026-12-27&to=2026-12-27', owner)).body;
+  assert.equal(report.shifts.length, 2);
+  const [openShift, closedShift] = report.shifts;
+  assert.equal(openShift.id, shift2);
+  assert.equal(openShift.cashier_name, 'Sari');
+  assert.equal(openShift.total_sales, 5000);
+  assert.equal(openShift.expected_cash, 55000);
+  assert.equal(openShift.counted_cash, null);
+  assert.equal(openShift.difference, null);
+
+  assert.equal(closedShift.id, shift1);
+  assert.deepEqual({
+    total: closedShift.total_sales, cash: closedShift.cash_sales, non: closedShift.non_cash_sales,
+    pay: closedShift.payment_count, trx: closedShift.transaction_count,
+    expected: closedShift.expected_cash, counted: closedShift.counted_cash, diff: closedShift.difference,
+  }, { total: 91200, cash: 20000, non: 71200, pay: 3, trx: 2, expected: 120000, counted: 119000, diff: -1000 });
+
+  assert.deepEqual(report.totals, {
+    shifts: 2, open: 1, total_sales: 96200, cash_sales: 25000, non_cash_sales: 71200, difference: -1000,
+  });
+
+  // perangkat dan tenant lain tidak bisa membuka laporan
+  assert.equal((await call('GET', 'reports/daily?date=2026-12-27', device)).status, 403);
+  assert.equal((await call('GET', 'reports/shifts?from=2026-12-27&to=2026-12-27', device)).status, 403);
+  const otherDaily = (await call('GET', 'reports/daily?date=2026-12-27', other)).body;
+  assert.equal(otherDaily.summary.total, 0);
+  assert.deepEqual(otherDaily.methods, []);
+  assert.deepEqual(otherDaily.top_products, []);
+  const otherShifts = (await call('GET', 'reports/shifts?from=2026-12-27&to=2026-12-27', other)).body;
+  assert.deepEqual(otherShifts.shifts, []);
+  assert.equal(otherShifts.totals.total_sales, 0);
+
+  // filter outlet
+  const filtered = (await call('GET', `reports/daily?date=2026-12-27&outlet_id=${outlet.id}`, owner)).body;
+  assert.equal(filtered.summary.total, 91200);
+  assert.equal((await call('GET', `reports/daily?date=2026-12-27&outlet_id=${id()}`, owner)).body.summary.transactions, 0);
+
+  // validasi parameter
+  assert.equal((await call('GET', 'reports/daily', owner)).status, 400);
+  assert.equal((await call('GET', 'reports/daily?date=2026-02-31', owner)).status, 400);
+  assert.equal((await call('GET', 'reports/daily?date=2026-12-27&outlet_id=bukan-uuid', owner)).status, 400);
+  assert.equal((await call('GET', 'reports/shifts?from=2026-12-27', owner)).status, 400);
+  assert.equal((await call('GET', 'reports/shifts?from=2026-12-28&to=2026-12-27', owner)).status, 400);
+  assert.equal((await call('GET', 'reports/shifts?from=2026-01-01&to=2026-12-31', owner)).status, 400);
+  assert.equal((await call('GET', 'reports/lain', owner)).status, 404);
+});

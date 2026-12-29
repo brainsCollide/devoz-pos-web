@@ -5,5 +5,6 @@ export const NAV = [
   { href: '/inventori', label: 'Inventori Bahan', icon: 'inventory_2' },
   { href: '/meja', label: 'Meja & Area', icon: 'table_restaurant' },
   { href: '/karyawan', label: 'Karyawan', icon: 'group' },
+  { href: '/laporan', label: 'Laporan', icon: 'bar_chart' },
   { href: '/pengaturan', label: 'Pengaturan Outlet', icon: 'settings' },
 ];
