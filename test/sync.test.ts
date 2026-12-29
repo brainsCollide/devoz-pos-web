@@ -33,7 +33,7 @@ test('sinkron: kirim ulang aman, total server, stok, isolasi tenant', async () =
   const send = async () => (await call('POST', 'sync/push', device, { ops: [create] })).body.results[0];
   assert.equal((await send()).status, 'applied');
   assert.equal((await send()).status, 'duplicate');
-  const pay = { id: id(), type: 'payment.add', data: { id: id(), orderId, method: 'cash', amount: 46200, at } };
+  const pay = { id: id(), type: 'payment.add', data: { id: id(), orderId, employeeId: emp.id, method: 'cash', amount: 46200, at } };
   assert.equal((await call('POST', 'sync/push', device, { ops: [pay] })).body.results[0].ok, true);
   await db.exec('reset role');
   const o = (await db.query<any>('select total,status from orders')).rows;

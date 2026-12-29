@@ -27,12 +27,22 @@
 Jenis op: shift.open, shift.close, cash.in, cash.out, order.create, order.add_items, payment.add, item.void.
 Contoh isi `data` ada di test/sync.test.ts dan lib/sync.ts. Semua id dibuat di perangkat (UUID).
 Kirim ops berurutan; yang gagal tetap di antrean.
-`cash.in`/`cash.out` memakai `data {id, shiftId, amount, reason, at}`; nominal bilangan bulat positif, alasan wajib
+Setiap op transaksi membawa `employeeId` karyawan aktif pelakunya. Menurut tabel peran: ambil order
+(`order.create`) boleh semua peran, sedangkan `payment.add`, `cash.in`/`cash.out`, dan `shift.open`/`shift.close`
+hanya boleh kasir atau owner (pelayan ditolak); void item dan diskon > 0 wajib disetujui karyawan aktif berperan owner
+(`approvedBy` / `discountApprovedBy`).
+`cash.in`/`cash.out` memakai `data {id, shiftId, employeeId, amount, reason, at}`; nominal bilangan bulat positif, alasan wajib
 (maks. 200 karakter), dan hanya diterima untuk shift outlet perangkat yang masih berjalan (shift ditutup → gagal).
 `cash.in` menambah kas laci, `cash.out` mengurangi kas laci (mis. belanja mendadak atau setoran).
+`shift.close` memakai `data {id, employeeId, countedCash, at}`.
 `order.create` menerima `orderType` (`dine_in` bawaan, atau `takeaway`; takeaway tidak boleh memakai `tableId`).
 `discount` > 0 wajib menyertakan `discountApprovedBy` berisi id karyawan aktif berperan owner; tanpa itu op gagal.
-Server mencatat `device_id` perangkat pengirim pada order, shift, pembayaran, dan mutasi kas.
+`payment.add` memakai `data {id, orderId, employeeId, shiftId?, method, amount, at}`; `method` salah satu dari
+`cash`, `qris`, `transfer`, nominal bilangan bulat positif, order harus masih `open` (order lunas atau batal ditolak),
+pembayaran gabungan boleh selama totalnya tidak melebihi sisa tagihan, dan `shiftId` (bila diisi) harus shift outlet
+perangkat yang masih berjalan.
+Server mencatat `device_id` perangkat pengirim pada order, shift, pembayaran, dan mutasi kas, serta `employee_id`
+karyawan pelaku pada order, pembayaran, mutasi kas, `opened_by`/`closed_by` shift.
 
 ## Dashboard (app/)
 Daftar owner baru (`/register`), Login owner (`/login`), Ringkasan, Produk & Kategori, Varian & Tambahan, Stok Bahan, Meja, Karyawan, Laporan (penjualan harian & rekap shift), Pengaturan (outlet, pajak, struk, perangkat).
@@ -72,8 +82,8 @@ perubahan data lewat server action (`actions.ts` di folder halaman) yang memvali
 
 ## Belum ada
 Tampilan persis Stitch, halaman daftar owner di dashboard (pendaftaran saat ini lewat `/register`),
-resep per menu di dashboard, resep bahan per pilihan (modifier), refund, upload gambar, pengaturan metode pembayaran dan langganan,
-reset password, dark mode.
+refund/pembatalan order yang sudah lunas, langganan + masa tenggang, reset password,
+upload gambar ke storage (gambar produk saat ini berupa URL), serta aplikasi kasir Flutter + cetak struk/tiket (di luar repo ini).
 
 ## Catatan keamanan
 - Koneksi `DATABASE_URL` milik pemilik database, tetapi tiap transaksi aplikasi menjalankan `set local role pos_app`

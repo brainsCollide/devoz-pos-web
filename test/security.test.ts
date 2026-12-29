@@ -31,8 +31,8 @@ test('login dibatasi, sesi bisa dicabut, shift dan laporan benar', async () => {
   const sync = await call('POST', 'sync/push', device, { ops: [
     op('shift.open', { id: shiftId, employeeId: emp.id, openingCash: 100000, at }),
     op('order.create', { id: orderId, employeeId: emp.id, receiptNo: 'K1-1', serviceBp: 0, taxBp: 0, taxInclusive: false, roundTo: 1, at, items: [{ id: id(), productId: prod.id, name: 'Teh', price: 20000, qty: 1 }] }),
-    op('payment.add', { id: id(), orderId, shiftId, method: 'cash', amount: 20000, at }),
-    op('shift.close', { id: shiftId, countedCash: 119000, at }),
+    op('payment.add', { id: id(), orderId, shiftId, employeeId: emp.id, method: 'cash', amount: 20000, at }),
+    op('shift.close', { id: shiftId, employeeId: emp.id, countedCash: 119000, at }),
   ] });
   assert.ok(sync.body.results.every((r: any) => r.ok));
   const [shift] = (await call('GET', 'reports/shifts?from=2026-01-01&to=2026-01-01', owner)).body.shifts;
