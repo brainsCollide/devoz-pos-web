@@ -72,7 +72,7 @@ test('refund, void terbuang, jejak penyesuaian, bahan di sync/pull, dan masa lan
   await send(
     op('order.create', { id: oRef, employeeId: kasir.id, receiptNo: 'K1-2', serviceBp: 0, taxBp: 0, taxInclusive: false, roundTo: 1, at: '2026-12-20T05:20:00Z',
       items: [{ id: oRefItem, productId: kopi.id, name: 'Kopi', price: 20000, qty: 1 }] }),
-    op('payment.add', { id: id(), orderId: oRef, shiftId: payShift, method: 'cash', amount: 20000, at: '2026-12-20T05:25:00Z' }),
+    op('payment.add', { id: id(), orderId: oRef, shiftId: payShift, employeeId: kasir.id, method: 'cash', amount: 20000, at: '2026-12-20T05:25:00Z' }),
   );
   assert.equal(await stock(), -54);
 
@@ -85,14 +85,14 @@ test('refund, void terbuang, jejak penyesuaian, bahan di sync/pull, dan masa lan
   await send(op('order.refund', { id: refundId, orderId: oRef, employeeId: kasir.id, approvedBy: boss.id, reason: 'salah order', method: 'cash', shiftId: shift, stock: 'return', at: '2026-12-20T05:30:00Z' }));
   assert.equal(await stock(), -36); // stok dikembalikan
   assert.equal((await pushOp('order.refund', { id: id(), orderId: oRef, employeeId: kasir.id, approvedBy: boss.id, reason: 'lagi', method: 'cash', at })).error, 'hanya order lunas yang bisa direfund');
-  assert.equal((await pushOp('payment.add', { id: id(), orderId: oRef, method: 'cash', amount: 1000, at })).error, 'order sudah direfund');
+  assert.equal((await pushOp('payment.add', { id: id(), orderId: oRef, shiftId: shift, employeeId: kasir.id, method: 'cash', amount: 1000, at })).error, 'order sudah direfund');
 
   // order lainnya tetap lunas
   const oPaid = id();
   await send(op('order.create', { id: oPaid, employeeId: kasir.id, receiptNo: 'K1-3', serviceBp: 0, taxBp: 0, taxInclusive: false, roundTo: 1, at: '2026-12-20T06:00:00Z',
     items: [{ id: id(), productId: kopi.id, name: 'Kopi', price: 20000, qty: 1 }] }),
   );
-  await send(op('payment.add', { id: id(), orderId: oPaid, shiftId: shift, method: 'qris', amount: 20000, at: '2026-12-20T06:05:00Z' }));
+  await send(op('payment.add', { id: id(), orderId: oPaid, shiftId: shift, employeeId: kasir.id, method: 'qris', amount: 20000, at: '2026-12-20T06:05:00Z' }));
 
   // laporan harian: order refund tidak dihitung sebagai penjualan, refund tampil terpisah
   const daily = (await call('GET', 'reports/daily?date=2026-12-20', owner)).body;

@@ -8,7 +8,7 @@ test('order: tipe layanan, persetujuan diskon owner, perangkat pembuat tercatat'
   const db = new PGlite();
   const sql = (f: string) => readFile('db/' + f, 'utf8');
   await db.exec(await sql('schema.sql'));
-  await db.exec('create role pos_app;' + await sql('grants.sql') + await sql('002_security.sql') + await sql('004_order_attribution.sql') + 'set role pos_app;');
+  await db.exec('create role pos_app;' + await sql('grants.sql') + await sql('002_security.sql') + await sql('004_order_attribution.sql') + await sql('006_roles_payments.sql') + 'set role pos_app;');
   setRunner((tenant, fn) => db.transaction(async (c) => {
     await c.query("select set_config('app.tenant',$1,true)", [tenant ?? '']);
     return fn(async (s, p) => (await c.query(s, p as any[])).rows as any[]);
@@ -57,9 +57,9 @@ test('order: tipe layanan, persetujuan diskon owner, perangkat pembuat tercatat'
   const shiftId = id();
   assert.equal((await push('shift.open', { id: shiftId, employeeId: kasir.id, openingCash: 100000, at })).ok, true);
   const cashId = id();
-  assert.equal((await push('cash.in', { id: cashId, shiftId, amount: 20000, reason: 'modal tambahan', at })).ok, true);
+  assert.equal((await push('cash.in', { id: cashId, shiftId, employeeId: kasir.id, amount: 20000, reason: 'modal tambahan', at })).ok, true);
   const payId = id();
-  assert.equal((await push('payment.add', { id: payId, orderId: oId, shiftId, method: 'cash', amount: 15000, at })).ok, true);
+  assert.equal((await push('payment.add', { id: payId, orderId: oId, shiftId, employeeId: kasir.id, method: 'cash', amount: 15000, at })).ok, true);
 
   await db.exec('reset role');
   const rows = (await db.query<any>(`select 'order' as src, id, device_id from orders
