@@ -28,6 +28,8 @@ export type ShiftRow = {
   opening_cash: number;
   total_sales: number;
   cash_sales: number;
+  cash_in: number;
+  cash_out: number;
   non_cash_sales: number;
   payment_count: number;
   transaction_count: number;
@@ -36,11 +38,32 @@ export type ShiftRow = {
   difference: number | null;
 };
 
+export type CashMovement = {
+  id: string;
+  shift_id: string;
+  type: 'in' | 'out';
+  amount: number;
+  reason: string;
+  created_at: string;
+  cashier_name: string;
+  outlet_name: string;
+};
+
 export type ShiftReport = {
   from: string;
   to: string;
   shifts: ShiftRow[];
-  totals: { shifts: number; open: number; total_sales: number; cash_sales: number; non_cash_sales: number; difference: number };
+  cash_movements: CashMovement[];
+  totals: {
+    shifts: number;
+    open: number;
+    total_sales: number;
+    cash_sales: number;
+    cash_in: number;
+    cash_out: number;
+    non_cash_sales: number;
+    difference: number;
+  };
 };
 
 export const PAYMENT_METHOD_META: Record<PaymentMethod, { label: string; icon: string }> = {
@@ -55,5 +78,14 @@ export function formatTimeWib(iso: string) {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
+  }).format(new Date(iso));
+}
+
+export function formatDateWib(iso: string) {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
   }).format(new Date(iso));
 }

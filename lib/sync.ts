@@ -60,6 +60,19 @@ async function apply(q: Q, s: Session, { type, data: d }: Op) {
       need(r.length, 'shift tidak ditemukan atau sudah ditutup', 409);
       return;
     }
+    case 'cash.in':
+    case 'cash.out': {
+      const movementType = type === 'cash.in' ? 'in' : 'out';
+      need(Number.isInteger(d.amount) && d.amount > 0 && d.amount <= 1_000_000_000, 'amount harus bilangan bulat 1–1.000.000.000');
+      const reason = typeof d.reason === 'string' ? d.reason.trim() : '';
+      need(reason.length >= 1 && reason.length <= 200, 'alasan wajib diisi (maks. 200 karakter)');
+      const [shift] = await q('select closed_at from shifts where id=$1 and outlet_id=$2 for update', [d.shiftId, outlet]);
+      need(shift, 'shift tidak ditemukan', 404);
+      need(shift.closed_at === null, 'shift sudah ditutup', 409);
+      await q('insert into cash_movements(tenant_id,id,shift_id,type,amount,reason,created_at) values($1,$2,$3,$4,$5,$6,$7)',
+        [t, d.id, d.shiftId, movementType, d.amount, reason, d.at]);
+      return;
+    }
     case 'order.create':
       await q(`insert into orders(tenant_id,id,outlet_id,table_id,employee_id,receipt_no,service_bp,tax_bp,tax_inclusive,round_to,discount,created_at)
         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,

@@ -34,6 +34,8 @@ test('laporan harian dan rekap shift: total server, metode, selisih kas, isolasi
     const res = await call('POST', 'sync/push', device, { ops });
     assert.ok(res.body.results.every((r: any) => r.ok), JSON.stringify(res.body));
   };
+  const pushOp = async (type: string, data: object) =>
+    (await call('POST', 'sync/push', device, { ops: [op(type, data)] })).body.results[0];
 
   const shift1 = id(), shift2 = id();
   const order1 = id(), order2 = id(), order3 = id(), order4 = id();
@@ -59,7 +61,9 @@ test('laporan harian dan rekap shift: total server, metode, selisih kas, isolasi
     }),
     op('item.void', { orderId: order2, itemId: itemVoid, reason: 'salah input', approvedBy: boss.id, stock: 'discard' }),
     op('payment.add', { id: id(), orderId: order2, shiftId: shift1, method: 'transfer', amount: 45000, at }),
-    op('shift.close', { id: shift1, countedCash: 119000, at: '2026-12-27T10:00:00Z' }),
+    op('cash.in', { id: id(), shiftId: shift1, amount: 50000, reason: 'tambah modal', at: '2026-12-27T02:00:00Z' }),
+    op('cash.out', { id: id(), shiftId: shift1, amount: 30000, reason: 'beli es batu', at: '2026-12-27T03:00:00Z' }),
+    op('shift.close', { id: shift1, countedCash: 139000, at: '2026-12-27T10:00:00Z' }),
     // shift malam masih berjalan, order baru dibayar sebagian
     op('shift.open', { id: shift2, employeeId: kasir.id, openingCash: 50000, at: '2026-12-27T12:00:00Z' }),
     op('order.create', {
@@ -67,6 +71,8 @@ test('laporan harian dan rekap shift: total server, metode, selisih kas, isolasi
       items: [{ id: id(), productId: roti.id, name: 'Roti', price: 15000, qty: 1 }],
     }),
     op('payment.add', { id: id(), orderId: order3, shiftId: shift2, method: 'cash', amount: 5000, at: '2026-12-27T12:05:00Z' }),
+    op('cash.in', { id: id(), shiftId: shift2, amount: 10000, reason: '  tambah receh  ', at: '2026-12-27T12:10:00Z' }),
+    op('cash.out', { id: id(), shiftId: shift2, amount: 15000, reason: 'parkir', at: '2026-12-27T12:15:00Z' }),
     // penjualan tanggal 28 tidak boleh ikut laporan tanggal 27
     op('order.create', {
       id: order4, employeeId: kasir.id, receiptNo: 'K1-4', serviceBp: 0, taxBp: 0, taxInclusive: false, roundTo: 1, at: '2026-12-28T02:55:00Z',
@@ -100,19 +106,33 @@ test('laporan harian dan rekap shift: total server, metode, selisih kas, isolasi
   assert.equal(openShift.id, shift2);
   assert.equal(openShift.cashier_name, 'Sari');
   assert.equal(openShift.total_sales, 5000);
-  assert.equal(openShift.expected_cash, 55000);
+  assert.equal(openShift.cash_in, 10000);
+  assert.equal(openShift.cash_out, 15000);
+  assert.equal(openShift.expected_cash, 50000);
   assert.equal(openShift.counted_cash, null);
   assert.equal(openShift.difference, null);
 
   assert.equal(closedShift.id, shift1);
   assert.deepEqual({
     total: closedShift.total_sales, cash: closedShift.cash_sales, non: closedShift.non_cash_sales,
+    cashIn: closedShift.cash_in, cashOut: closedShift.cash_out,
     pay: closedShift.payment_count, trx: closedShift.transaction_count,
     expected: closedShift.expected_cash, counted: closedShift.counted_cash, diff: closedShift.difference,
-  }, { total: 91200, cash: 20000, non: 71200, pay: 3, trx: 2, expected: 120000, counted: 119000, diff: -1000 });
+  }, { total: 91200, cash: 20000, non: 71200, cashIn: 50000, cashOut: 30000, pay: 3, trx: 2, expected: 140000, counted: 139000, diff: -1000 });
+
+  assert.deepEqual(
+    report.cash_movements.map((m: any) => [m.type, m.amount, m.reason, m.shift_id, m.cashier_name, m.outlet_name]),
+    [
+      ['out', 15000, 'parkir', shift2, 'Sari', 'Kafe A'],
+      ['in', 10000, 'tambah receh', shift2, 'Sari', 'Kafe A'],
+      ['out', 30000, 'beli es batu', shift1, 'Sari', 'Kafe A'],
+      ['in', 50000, 'tambah modal', shift1, 'Sari', 'Kafe A'],
+    ],
+  );
 
   assert.deepEqual(report.totals, {
-    shifts: 2, open: 1, total_sales: 96200, cash_sales: 25000, non_cash_sales: 71200, difference: -1000,
+    shifts: 2, open: 1, total_sales: 96200, cash_sales: 25000, cash_in: 60000, cash_out: 45000,
+    non_cash_sales: 71200, difference: -1000,
   });
 
   // transaksi terbaru: hanya order lunas, urut pembayaran terakhir, split bill terbaca
@@ -145,7 +165,21 @@ test('laporan harian dan rekap shift: total server, metode, selisih kas, isolasi
   assert.deepEqual(otherDaily.top_products, []);
   const otherShifts = (await call('GET', 'reports/shifts?from=2026-12-27&to=2026-12-27', other)).body;
   assert.deepEqual(otherShifts.shifts, []);
+  assert.deepEqual(otherShifts.cash_movements, []);
   assert.equal(otherShifts.totals.total_sales, 0);
+
+  // kas masuk/keluar: hanya untuk shift berjalan milik outlet, nominal dan alasan divalidasi
+  assert.equal((await pushOp('cash.in', { id: id(), shiftId: shift1, amount: 1000, reason: 'telat', at })).error, 'shift sudah ditutup');
+  assert.equal((await pushOp('cash.out', { id: id(), shiftId: shift2, amount: 0, reason: 'x', at })).ok, false);
+  assert.equal((await pushOp('cash.in', { id: id(), shiftId: shift2, amount: 1000.5, reason: 'x', at })).ok, false);
+  assert.equal((await pushOp('cash.out', { id: id(), shiftId: shift2, amount: 1000, reason: '   ', at })).ok, false);
+  assert.equal((await pushOp('cash.in', { id: id(), shiftId: id(), amount: 1000, reason: 'x', at })).error, 'shift tidak ditemukan');
+
+  // filter outlet juga membatasi mutasi kas
+  const filteredShifts = (await call('GET', `reports/shifts?from=2026-12-27&to=2026-12-27&outlet_id=${outlet.id}`, owner)).body;
+  assert.equal(filteredShifts.cash_movements.length, 4);
+  assert.equal(filteredShifts.totals.cash_in, 60000);
+  assert.equal((await call('GET', `reports/shifts?from=2026-12-27&to=2026-12-27&outlet_id=${id()}`, owner)).body.cash_movements.length, 0);
 
   // filter outlet
   const filtered = (await call('GET', `reports/daily?date=2026-12-27&outlet_id=${outlet.id}`, owner)).body;

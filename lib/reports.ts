@@ -165,7 +165,7 @@ export async function recentOrders(q: Q, { outletId, limit }: { outletId: string
 
 /**
  * Rekap per shift: penjualan tiap shift dan selisih kas.
- * Kas seharusnya = modal awal + penerimaan tunai shift itu.
+ * Kas seharusnya = modal awal + penerimaan tunai + kas masuk − kas keluar shift itu.
  * Shift yang masih berjalan belum punya selisih (null) karena kas fisik belum dihitung.
  */
 export async function shiftReport(q: Q, { from, to, outletId }: { from: string; to: string; outletId: string | null }) {
@@ -179,7 +179,9 @@ export async function shiftReport(q: Q, { from, to, outletId }: { from: string; 
             coalesce(p.total_sales, 0)::int as total_sales,
             coalesce(p.cash_sales, 0)::int as cash_sales,
             coalesce(p.payment_count, 0)::int as payment_count,
-            coalesce(p.transaction_count, 0)::int as transaction_count
+            coalesce(p.transaction_count, 0)::int as transaction_count,
+            coalesce(c.cash_in, 0)::int as cash_in,
+            coalesce(c.cash_out, 0)::int as cash_out
      from shifts s
      join outlets o on o.tenant_id = s.tenant_id and o.id = s.outlet_id
      join employees e on e.tenant_id = s.tenant_id and e.id = s.opened_by
@@ -193,17 +195,50 @@ export async function shiftReport(q: Q, { from, to, outletId }: { from: string; 
        where shift_id is not null
        group by tenant_id, shift_id
      ) p on p.tenant_id = s.tenant_id and p.shift_id = s.id
+     left join (
+       select tenant_id, shift_id,
+              coalesce(sum(amount) filter (where type = 'in'), 0)::int as cash_in,
+              coalesce(sum(amount) filter (where type = 'out'), 0)::int as cash_out
+       from cash_movements
+       group by tenant_id, shift_id
+     ) c on c.tenant_id = s.tenant_id and c.shift_id = s.id
      where (s.opened_at at time zone $4::text)::date between $1::date and $2::date
        and ($3::uuid is null or s.outlet_id = $3::uuid)
      order by s.opened_at desc`,
     [from, to, outletId, TZ],
   );
 
+  const movementRows = await q(
+    `select m.id, m.shift_id, m.type, m.amount, m.reason, m.created_at,
+            e.name as cashier_name, o.name as outlet_name
+     from cash_movements m
+     join shifts s on s.tenant_id = m.tenant_id and s.id = m.shift_id
+     join employees e on e.tenant_id = s.tenant_id and e.id = s.opened_by
+     join outlets o on o.tenant_id = s.tenant_id and o.id = s.outlet_id
+     where (s.opened_at at time zone $4::text)::date between $1::date and $2::date
+       and ($3::uuid is null or s.outlet_id = $3::uuid)
+     order by m.created_at desc, m.id desc`,
+    [from, to, outletId, TZ],
+  );
+
+  const cashMovements = movementRows.map((m) => ({
+    id: m.id,
+    shift_id: m.shift_id,
+    type: m.type as 'in' | 'out',
+    amount: Number(m.amount),
+    reason: m.reason,
+    created_at: m.created_at,
+    cashier_name: m.cashier_name,
+    outlet_name: m.outlet_name,
+  }));
+
   const shifts = rows.map((r) => {
     const opening = Number(r.opening_cash);
     const cashSales = Number(r.cash_sales);
+    const cashIn = Number(r.cash_in);
+    const cashOut = Number(r.cash_out);
     const totalSales = Number(r.total_sales);
-    const expected = opening + cashSales;
+    const expected = opening + cashSales + cashIn - cashOut;
     const closed = r.closed_at !== null;
     const counted = r.counted_cash === null ? null : Number(r.counted_cash);
     return {
@@ -215,6 +250,8 @@ export async function shiftReport(q: Q, { from, to, outletId }: { from: string; 
       opening_cash: opening,
       total_sales: totalSales,
       cash_sales: cashSales,
+      cash_in: cashIn,
+      cash_out: cashOut,
       non_cash_sales: totalSales - cashSales,
       payment_count: Number(r.payment_count),
       transaction_count: Number(r.transaction_count),
@@ -229,9 +266,11 @@ export async function shiftReport(q: Q, { from, to, outletId }: { from: string; 
     open: shifts.filter((s) => s.closed_at === null).length,
     total_sales: shifts.reduce((a, s) => a + s.total_sales, 0),
     cash_sales: shifts.reduce((a, s) => a + s.cash_sales, 0),
+    cash_in: shifts.reduce((a, s) => a + s.cash_in, 0),
+    cash_out: shifts.reduce((a, s) => a + s.cash_out, 0),
     non_cash_sales: shifts.reduce((a, s) => a + s.non_cash_sales, 0),
     difference: shifts.reduce((a, s) => a + (s.difference ?? 0), 0),
   };
 
-  return { from, to, shifts, totals };
+  return { from, to, shifts, cash_movements: cashMovements, totals };
 }

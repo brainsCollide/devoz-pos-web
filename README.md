@@ -13,16 +13,21 @@
 - GET outlets · PUT outlets/:id (service_bp/tax_bp: 1000 = 10%)
 - GET/POST devices {outlet_id,name} · DELETE devices/:id
 - GET reports/daily?date=YYYY-MM-DD[&outlet_id=] → {date, summary, hours, methods, top_products}
-  · reports/shifts?from=YYYY-MM-DD&to=YYYY-MM-DD[&outlet_id=] → {from, to, shifts, totals}
+  · reports/shifts?from=YYYY-MM-DD&to=YYYY-MM-DD[&outlet_id=] → {from, to, shifts, cash_movements, totals}
   Hanya owner (token perangkat 403). Penjualan harian = order lunas menurut pembayaran terakhir (WIB);
-  selisih kas shift = kas fisik − (modal awal + penerimaan tunai), null selama shift masih berjalan.
+  kas seharusnya shift = modal awal + penerimaan tunai + kas masuk − kas keluar; selisih kas = kas fisik − kas seharusnya,
+  null selama shift masih berjalan. Tiap baris shift memuat `cash_in` dan `cash_out`, sedangkan `cash_movements`
+  memuat rincian kas masuk/keluar (waktu, kasir, outlet, jenis, alasan, nominal) untuk shift pada rentang tersebut.
 - GET orders/recent?limit=5[&outlet_id=] → transaksi lunas terbaru (maks. limit 20), urut pembayaran terakhir.
   Hanya owner (token perangkat 403).
 - Khusus perangkat: GET sync/pull · POST sync/push {ops:[{id,type,data}]}
 
-Jenis op: shift.open, shift.close, order.create, order.add_items, payment.add, item.void.
+Jenis op: shift.open, shift.close, cash.in, cash.out, order.create, order.add_items, payment.add, item.void.
 Contoh isi `data` ada di test/sync.test.ts dan lib/sync.ts. Semua id dibuat di perangkat (UUID).
 Kirim ops berurutan; yang gagal tetap di antrean.
+`cash.in`/`cash.out` memakai `data {id, shiftId, amount, reason, at}`; nominal bilangan bulat positif, alasan wajib
+(maks. 200 karakter), dan hanya diterima untuk shift outlet perangkat yang masih berjalan (shift ditutup → gagal).
+`cash.in` menambah kas laci, `cash.out` mengurangi kas laci (mis. belanja mendadak atau setoran).
 
 ## Dashboard (app/)
 Daftar owner baru (`/register`), Login owner (`/login`), Ringkasan, Menu (kategori, resep), Stok Bahan, Meja, Karyawan, Laporan (penjualan harian & rekap shift), Pengaturan (outlet, pajak, struk, perangkat).
@@ -35,6 +40,7 @@ Sudah tersambung ke API:
 - Pengaturan Outlet: nama outlet, pajak & service charge, pembulatan, footer struk, serta perangkat POS (token perangkat hanya tampil sekali saat dibuat; `PUT /outlets/:id`, `GET/POST/DELETE /devices`).
 - Produk & Kategori: tambah/ubah/nonaktifkan produk dan kategori, filter kategori, pencarian, paginasi.
 - Laporan: penjualan harian & rekap shift dengan filter tanggal/outlet, plus export CSV di browser.
+  Rekap shift menampilkan kas masuk/keluar per shift, kas seharusnya, selisih, serta rincian mutasi kas beserta alasannya.
 - Inventori Bahan: tambah/ubah/nonaktifkan bahan, filter status (menipis, habis, aman, nonaktif), pencarian,
   paginasi, penyesuaian stok masuk/keluar dengan alasan wajib (`POST /ingredients/:id/adjust`), dan export CSV.
   Stok dihitung dari jumlah `stock_movements` per bahan; status menipis bila stok ≤ `min_qty`.
@@ -54,7 +60,7 @@ perubahan data lewat server action (`actions.ts` di folder halaman) yang memvali
 
 ## Belum ada
 Tampilan persis Stitch, halaman daftar owner di dashboard (pendaftaran saat ini lewat `/register`),
-varian/tambahan, refund, kas masuk/keluar, upload gambar, pengaturan metode pembayaran dan langganan,
+varian/tambahan, refund, upload gambar, pengaturan metode pembayaran dan langganan,
 reset password, dark mode.
 
 ## Catatan keamanan
