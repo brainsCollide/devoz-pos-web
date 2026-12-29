@@ -1,0 +1,168 @@
+import { tx, type Q } from './db.ts';
+import { sign, verify, hash, check, type Session } from './auth.ts';
+import { push } from './sync.ts';
+import { need, HttpError } from './error.ts';
+
+// kolom yang boleh ditulis per resource (mencegah tenant_id dll. ditimpa)
+const RES: Record<string, { table: string; cols: string[] }> = {
+  'modifier-groups': { table: 'modifier_groups', cols: ['name', 'min_select', 'max_select', 'active'] },
+  modifiers: { table: 'modifiers', cols: ['group_id', 'name', 'price', 'active'] },
+  categories: { table: 'categories', cols: ['name', 'active'] },
+  products: { table: 'products', cols: ['category_id', 'name', 'sku', 'price', 'image_url', 'active'] },
+  tables: { table: 'dining_tables', cols: ['outlet_id', 'area', 'name', 'active'] },
+  ingredients: { table: 'ingredients', cols: ['name', 'unit', 'min_qty', 'active'] },
+  employees: { table: 'employees', cols: ['name', 'role', 'pin_hash', 'active'] },
+};
+const EMP = 'id,name,role,active';
+
+async function crud(q: Q, s: Session, method: string, name: string, id: string | undefined, body: any) {
+  const r = RES[name];
+  const out = name === 'employees' ? EMP : '*';
+  if (method === 'GET') {
+    if (name === 'ingredients') return q(`select i.*, coalesce((select sum(qty) from stock_movements m where m.ingredient_id=i.id),0)::float8 as stock from ingredients i order by name`);
+    return q(`select ${out} from ${r.table} order by name`);
+  }
+  if (method === 'DELETE') { // nonaktifkan, bukan hapus
+    const rows = await q(`update ${r.table} set active=false where id=$1 returning id`, [id]);
+    need(rows.length, 'tidak ditemukan', 404);
+    return { ok: true };
+  }
+  if (name === 'employees' && body.pin !== undefined) {
+    need(/^\d{4,6}$/.test(body.pin), 'PIN 4-6 angka');
+    body.pin_hash = hash(body.pin);
+  } else delete body.pin_hash;
+  const cols = r.cols.filter((c) => body[c] !== undefined);
+  need(cols.length, 'tidak ada data');
+  const vals = cols.map((c) => body[c]);
+  if (method === 'POST' && !id) {
+    const [row] = await q(`insert into ${r.table}(tenant_id,${cols}) values($1,${cols.map((_, i) => `$${i + 2}`)}) returning ${out}`, [s.t, ...vals]);
+    return row;
+  }
+  need(method === 'PUT' && id, 'metode tidak didukung', 405);
+  const [row] = await q(`update ${r.table} set ${cols.map((c, i) => `${c}=$${i + 2}`)} where id=$1 returning ${out}`, [id, ...vals]);
+  need(row, 'tidak ditemukan', 404);
+  return row;
+}
+
+async function route(method: string, path: string[], s: Session | null, body: any, url: URL): Promise<unknown> {
+  const [a, id, sub] = path;
+
+  if (method === 'POST' && a === 'auth' && id === 'register') {
+    need(body.email && body.password?.length >= 8 && body.business, 'email, password (min 8), business wajib');
+    return tx(null, async (q) => {
+      const [t] = await q('insert into tenants(name) values($1) returning id', [body.business]);
+      const [u] = await q('insert into users(tenant_id,email,password_hash) values($1,$2,$3) returning id', [t.id, body.email.toLowerCase(), hash(body.password)]);
+      await q("select set_config('app.tenant',$1,true)", [t.id]);
+      await q('insert into outlets(tenant_id,name) values($1,$2)', [t.id, body.business]);
+      return { token: sign({ t: t.id, role: 'owner', u: u.id, v: 1 }, 7) };
+    });
+  }
+    if (method === 'POST' && a === 'auth' && id === 'login') {
+    const email = String(body.email ?? '').toLowerCase().slice(0, 200);
+    // di-commit dulu, supaya percobaan gagal tidak ikut ter-rollback
+    const [t] = await tx(null, (q) => q(`insert into login_attempts as l (email) values($1) on conflict(email) do update set
+      count = case when l.window_start < now() - interval '15 minutes' then 1 else l.count + 1 end,
+      window_start = case when l.window_start < now() - interval '15 minutes' then now() else l.window_start end
+      returning count`, [email]));
+    need(t.count <= 5, 'terlalu banyak percobaan, coba lagi 15 menit lagi', 429);
+    const [u] = await tx(null, (q) => q('select * from users where email=$1', [email]));
+    need(u && check(String(body.password), u.password_hash), 'email atau password salah', 401);
+    await tx(null, (q) => q('delete from login_attempts where email=$1', [email]));
+    return { token: sign({ t: u.tenant_id, role: 'owner', u: u.id, v: u.token_version }, 7) };
+  }
+
+  need(s, 'belum login', 401);
+
+  if (s.role === 'device') {
+    const [dev] = await tx(null, (q) => q('select active from devices where id=$1 and tenant_id=$2', [s.d, s.t]));
+    need(dev?.active, 'perangkat dinonaktifkan', 401);
+    if (method === 'POST' && a === 'sync' && id === 'push') return push(s, body.ops);
+    if (method === 'GET' && a === 'sync' && id === 'pull') return tx(s.t, async (q) => ({
+      outlet: (await q('select * from outlets where id=$1', [s.o]))[0],
+      categories: await q('select * from categories'),
+      products: await q('select * from products'),
+      tables: await q('select * from dining_tables where outlet_id=$1', [s.o]),
+      employees: await q('select id,name,role,active,pin_hash from employees'),
+      modifierGroups: await q('select * from modifier_groups'),
+      modifiers: await q('select * from modifiers'),
+      productGroups: await q('select product_id,group_id from product_groups'),
+    }));
+    throw new HttpError(403, 'tidak diizinkan untuk perangkat');
+  }
+
+    const [user] = await tx(null, (q) => q('select token_version from users where id=$1 and tenant_id=$2', [s.u, s.t]));
+  need(user && user.token_version === s.v, 'sesi berakhir, silakan login lagi', 401);
+  if (method === 'POST' && a === 'auth' && id === 'logout-all') {
+    await tx(null, (q) => q('update users set token_version = token_version + 1 where id=$1', [s.u]));
+    return { ok: true };
+  }
+
+  return tx(s.t, async (q) => {
+    if (a === 'outlets') {
+      if (method === 'GET') return q('select * from outlets');
+      need(method === 'PUT' && id, 'metode tidak didukung', 405);
+      const cols = ['name', 'service_bp', 'tax_bp', 'tax_inclusive', 'round_to', 'receipt_footer'].filter((c) => body[c] !== undefined);
+      need(cols.length, 'tidak ada data');
+      const [row] = await q(`update outlets set ${cols.map((c, i) => `${c}=$${i + 2}`)} where id=$1 returning *`, [id, ...cols.map((c) => body[c])]);
+      need(row, 'tidak ditemukan', 404);
+      return row;
+    }
+    if (a === 'devices') {
+      if (method === 'GET') return q('select id,name,outlet_id,active from devices where tenant_id=$1', [s.t]);
+      if (method === 'DELETE') { await q('update devices set active=false where id=$1 and tenant_id=$2', [id, s.t]); return { ok: true }; }
+      const [d] = await q('insert into devices(tenant_id,outlet_id,name) values($1,$2,$3) returning id', [s.t, body.outlet_id, body.name]);
+      return { id: d.id, token: sign({ t: s.t, role: 'device', o: body.outlet_id, d: d.id }, 365) };
+    }
+    // resep produk/pilihan dan grup milik produk: GET membaca, PUT mengganti seluruh isi
+    const link = ({ 'products/recipe': ['recipes', 'product_id'], 'modifiers/recipe': ['modifier_recipes', 'modifier_id'], 'products/groups': ['product_groups', 'product_id'] } as Record<string, string[]>)[`${a}/${sub}`];
+    if (link) {
+      const [table, key] = link;
+      if (method === 'GET') return q(`select * from ${table} where ${key}=$1`, [id]);
+      need(method === 'PUT', 'metode tidak didukung', 405);
+      const list = sub === 'groups' ? body.group_ids : body.items;
+      need(Array.isArray(list), 'daftar wajib');
+      await q(`delete from ${table} where ${key}=$1`, [id]);
+      for (const x of list) {
+        if (sub === 'groups') await q('insert into product_groups values($1,$2,$3)', [s.t, id, x]);
+        else await q(`insert into ${table} values($1,$2,$3,$4)`, [s.t, id, x.ingredient_id, x.qty]);
+      }
+      return { ok: true };
+    }
+    if (a === 'ingredients' && sub === 'adjust' && method === 'POST') {
+      need(Number.isInteger(body.qty) && body.qty !== 0 && body.reason, 'qty dan reason wajib');
+      await q('insert into stock_movements(tenant_id,ingredient_id,qty,reason) values($1,$2,$3,$4)', [s.t, id, body.qty, body.reason]);
+      return { ok: true };
+    }
+    if (a === 'reports' && id === 'shifts') return q(`select s.id, s.opened_at, s.closed_at, s.opening_cash, s.counted_cash,
+      (s.opening_cash + coalesce(sum(p.amount) filter (where p.method='cash'),0))::float8 as expected_cash
+      from shifts s left join payments p on p.shift_id=s.id group by s.tenant_id,s.id order by s.opened_at desc limit 50`);
+    if (a === 'reports' && id === 'daily') {
+      const date = url.searchParams.get('date');
+      need(date, 'date wajib (YYYY-MM-DD)');
+      return q(`select method, count(*)::int as count, sum(amount)::float8 as amount from payments
+        where (paid_at at time zone 'Asia/Jakarta')::date=$1::date group by method`, [date]);
+    }
+    need(RES[a], 'tidak ditemukan', 404);
+    return crud(q, s, method, a, id, body);
+  });
+}
+
+export async function handle(req: Request): Promise<Response> {
+  try {
+    const url = new URL(req.url);
+    const path = url.pathname.replace(/^\/api\/v1\//, '').split('/').filter(Boolean);
+    const s = verify(req.headers.get('authorization')?.replace(/^Bearer /, '') ?? '');
+    let body: any = {};
+    if (req.method === 'POST' || req.method === 'PUT') {
+      const text = await req.text();
+      try { body = JSON.parse(text || '{}'); } catch { throw new HttpError(400, 'JSON tidak valid'); }
+    }
+    need(body && typeof body === 'object', 'body tidak valid');
+    return Response.json(await route(req.method, path, s, body, url));
+  } catch (e: any) {
+    if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status });
+    if (/^(22|23)/.test(e?.code ?? '')) return Response.json({ error: 'data tidak valid atau bentrok' }, { status: 400 });
+    console.error(e);
+    return Response.json({ error: 'kesalahan server' }, { status: 500 });
+  }
+}

@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+
+<html lang="id"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Karyawan Management - DevOz POS</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-fixed-variant": "#812800",
+            "primary-fixed-dim": "#b2c5ff",
+            "surface-variant": "#e0e3e5",
+            "inverse-primary": "#b2c5ff",
+            "inverse-surface": "#2d3133",
+            "surface-container-high": "#e6e8ea",
+            "on-tertiary": "#ffffff",
+            "surface-dim": "#d8dadc",
+            "background": "#f7f9fb",
+            "primary-fixed": "#dae2ff",
+            "on-surface": "#191c1e",
+            "tertiary-container": "#ab3800",
+            "on-secondary": "#ffffff",
+            "primary-container": "#0156d6",
+            "surface-container": "#eceef0",
+            "on-secondary-fixed": "#100069",
+            "on-primary-container": "#cfd9ff",
+            "secondary-container": "#6860ef",
+            "on-secondary-fixed-variant": "#372abf",
+            "on-error": "#ffffff",
+            "on-primary-fixed": "#001848",
+            "tertiary-fixed-dim": "#ffb59b",
+            "surface": "#f7f9fb",
+            "on-tertiary-fixed": "#380d00",
+            "on-background": "#191c1e",
+            "on-tertiary-container": "#ffd0c0",
+            "inverse-on-surface": "#eff1f3",
+            "error-container": "#ffdad6",
+            "secondary": "#4e45d5",
+            "on-secondary-container": "#fffbff",
+            "primary": "#0040a5",
+            "on-primary": "#ffffff",
+            "surface-tint": "#0055d4",
+            "error": "#ba1a1a",
+            "on-primary-fixed-variant": "#003fa3",
+            "secondary-fixed": "#e3dfff",
+            "surface-container-highest": "#e0e3e5",
+            "on-error-container": "#93000a",
+            "surface-bright": "#f7f9fb",
+            "outline-variant": "#c3c6d7",
+            "tertiary": "#832900",
+            "surface-container-low": "#f2f4f6",
+            "outline": "#737686",
+            "secondary-fixed-dim": "#c3c0ff",
+            "surface-container-lowest": "#ffffff",
+            "on-surface-variant": "#424654"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "2rem",
+            "space-md": "1rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem",
+            "space-xl": "2.5rem",
+            "gutter": "1.5rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Plus Jakarta Sans"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "body-md": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-lg-mobile": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "label-md": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .glass-card {
+      background: rgba(255, 255, 255, 0.75);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      box-shadow: 0 8px 32px 0 rgba(1, 86, 214, 0.08);
+    }
+    .mesh-bg {
+      background-color: #f7f9fb;
+      background-image: 
+        radial-gradient(at 90% 10%, rgba(1, 86, 214, 0.08) 0px, transparent 50%),
+        radial-gradient(at 10% 90%, rgba(78, 69, 213, 0.06) 0px, transparent 50%);
+    }
+  </style>
+</head>
+<body class="mesh-bg text-on-surface font-body-md min-h-screen flex flex-col md:flex-row antialiased selection:bg-primary-container selection:text-on-primary-container">
+<!-- SideNavBar (Desktop) -->
+<aside class="hidden md:flex fixed top-0 left-0 h-full w-[260px] flex-col justify-between p-4 z-40 bg-surface-container-low border-r border-outline-variant shadow-sm">
+<div class="flex flex-col gap-6">
+<div class="flex items-center gap-3 px-2 pt-2">
+<div class="w-10 h-10 rounded-xl bg-primary-container text-on-primary-container flex items-center justify-center font-headline-md font-extrabold shadow-sm">
+<span class="material-symbols-outlined" data-icon="storefront">storefront</span>
+</div>
+<div>
+<h1 class="text-headline-md font-headline-md font-extrabold text-primary">Resto &amp; Retail POS</h1>
+<p class="text-body-sm text-on-surface-variant">Back-Office Portal</p>
+</div>
+</div>
+<nav class="flex flex-col gap-1">
+<a class="flex items-center gap-3 text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface px-4 py-2 rounded-lg transition-all duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span class="text-label-lg font-label-lg">Overview</span>
+</a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface px-4 py-2 rounded-lg transition-all duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="inventory_2">inventory_2</span>
+<span class="text-label-lg font-label-lg">Produk &amp; Kategori</span>
+</a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface px-4 py-2 rounded-lg transition-all duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="warehouse">warehouse</span>
+<span class="text-label-lg font-label-lg">Inventori Bahan</span>
+</a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface px-4 py-2 rounded-lg transition-all duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="table_restaurant">table_restaurant</span>
+<span class="text-label-lg font-label-lg">Meja &amp; Area</span>
+</a>
+<a class="flex items-center gap-3 bg-primary text-on-primary font-bold rounded-lg px-4 py-2 transition-all duration-200 shadow-sm" href="#">
+<span class="material-symbols-outlined" data-icon="badge" style="font-variation-settings: 'FILL' 1;">badge</span>
+<span class="text-label-lg font-label-lg">Karyawan</span>
+</a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface px-4 py-2 rounded-lg transition-all duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="analytics">analytics</span>
+<span class="text-label-lg font-label-lg">Laporan</span>
+</a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface px-4 py-2 rounded-lg transition-all duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span class="text-label-lg font-label-lg">Pengaturan Outlet</span>
+</a>
+</nav>
+</div>
+<div class="p-2">
+<div class="glass-card p-4 rounded-xl flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<span class="text-label-sm font-label-sm text-on-surface-variant">Active Plan</span>
+<span class="bg-primary-container text-on-primary-container text-body-sm px-2 py-0.5 rounded-full font-bold">Pro</span>
+</div>
+<button class="w-full bg-primary text-on-primary py-2 rounded-lg text-label-md font-label-md hover:bg-primary-container hover:text-on-primary-container transition-all shadow-sm">
+          Upgrade Plan
+        </button>
+</div>
+</div>
+</aside>
+<!-- Main Content Canvas -->
+<div class="flex-1 md:ml-[260px] flex flex-col min-h-screen">
+<!-- TopNavBar -->
+<header class="sticky top-0 z-30 bg-surface/80 backdrop-blur-md shadow-sm px-6 py-4 flex justify-between items-center w-full max-w-full">
+<div class="flex items-center gap-4">
+<div class="relative">
+<span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-outline">
+<span class="material-symbols-outlined" data-icon="search">search</span>
+</span>
+<input class="bg-surface-container-low border border-outline-variant rounded-xl pl-10 pr-4 py-2 text-body-md w-64 md:w-80 focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Cari karyawan atau posisi..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<span class="text-label-lg font-label-lg text-primary font-bold hidden sm:inline">Outlet Cabang Utama</span>
+<div class="flex items-center gap-2">
+<button class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-on-surface hover:bg-surface-container-highest transition-colors relative">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+<span class="absolute top-2 right-2 w-2 h-2 bg-error rounded-full"></span>
+</button>
+<button class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-on-surface hover:bg-surface-container-highest transition-colors">
+<span class="material-symbols-outlined" data-icon="help">help</span>
+</button>
+<div class="w-10 h-10 rounded-full overflow-hidden border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Close up portrait of a confident Asian male restaurant owner wearing a neat black apron and smiling warmly inside a brightly lit contemporary cafe storefront." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBT6ORSiI-i9xdfjfetIzFHO8lTPWdn2cQQcIGGUKMJcbQsRbjRkn_3EKkaslpTjr-qdo7SZx-iL0OnYd-irdjt3wt90DOJ-5fcEK0-wmKnPL-3HwQ5bji93cD7WJkmJBzoCOJA-mbPL4tMyVWDZI-Ja2ni_NnfLQ03SjtdVoPb4nddnUT8AzmQvIazk-HzqyLA1iH0dt0VG-vxv9oeDdtlTZB9Xid6KVTNMzl__Hg"/>
+</div>
+</div>
+</div>
+</header>
+<!-- Main Container -->
+<main class="flex-1 p-6 md:p-margin flex flex-col gap-6 max-w-7xl w-full mx-auto">
+<!-- Header Actions & Title -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+<div>
+<h2 class="text-headline-lg font-headline-lg text-on-surface">Manajemen Karyawan</h2>
+<p class="text-body-md text-on-surface-variant">Kelola daftar staff, hak akses peran, jadwal shift, dan keamanan PIN.</p>
+</div>
+<div class="flex items-center gap-3">
+<button class="glass-card px-4 py-2.5 rounded-xl flex items-center gap-2 text-label-md font-label-md text-on-surface hover:bg-surface-container transition-all">
+<span class="material-symbols-outlined" data-icon="calendar_month">calendar_month</span>
+<span>Jadwal Shift</span>
+</button>
+<button class="bg-primary text-on-primary px-4 py-2.5 rounded-xl flex items-center gap-2 text-label-md font-label-md hover:bg-primary-container hover:text-on-primary-container transition-all shadow-sm">
+<span class="material-symbols-outlined" data-icon="person_add">person_add</span>
+<span>Tambah Karyawan</span>
+</button>
+</div>
+</div>
+<!-- Quick Metrics Grid -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+<div class="glass-card p-5 rounded-2xl flex items-center gap-4">
+<div class="w-12 h-12 rounded-xl bg-primary-fixed text-on-primary-fixed flex items-center justify-center">
+<span class="material-symbols-outlined" data-icon="group" style="font-variation-settings: 'FILL' 1;">group</span>
+</div>
+<div>
+<p class="text-body-sm text-on-surface-variant">Total Karyawan Aktif</p>
+<h3 class="text-headline-md font-headline-md text-on-surface">24 Orang</h3>
+</div>
+</div>
+<div class="glass-card p-5 rounded-2xl flex items-center gap-4">
+<div class="w-12 h-12 rounded-xl bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center">
+<span class="material-symbols-outlined" data-icon="badge" style="font-variation-settings: 'FILL' 1;">badge</span>
+</div>
+<div>
+<p class="text-body-sm text-on-surface-variant">Shift Hari Ini</p>
+<h3 class="text-headline-md font-headline-md text-on-surface">18 Bertugas</h3>
+</div>
+</div>
+<div class="glass-card p-5 rounded-2xl flex items-center gap-4">
+<div class="w-12 h-12 rounded-xl bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center">
+<span class="material-symbols-outlined" data-icon="schedule" style="font-variation-settings: 'FILL' 1;">schedule</span>
+</div>
+<div>
+<p class="text-body-sm text-on-surface-variant">Ketepatan Kehadiran</p>
+<h3 class="text-headline-md font-headline-md text-on-surface">96.4%</h3>
+</div>
+</div>
+<div class="glass-card p-5 rounded-2xl flex items-center gap-4">
+<div class="w-12 h-12 rounded-xl bg-error-container text-on-error-container flex items-center justify-center">
+<span class="material-symbols-outlined" data-icon="security" style="font-variation-settings: 'FILL' 1;">security</span>
+</div>
+<div>
+<p class="text-body-sm text-on-surface-variant">Keamanan PIN</p>
+<h3 class="text-headline-md font-headline-md text-on-surface">100% Aman</h3>
+</div>
+</div>
+</div>
+<!-- Main Content Layout (Table & Role breakdown) -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+<!-- Staff List (Left 2 cols) -->
+<div class="lg:col-span-2 glass-card rounded-2xl p-6 flex flex-col gap-6">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<h3 class="text-headline-sm font-headline-sm text-on-surface">Daftar Anggota Tim</h3>
+<div class="flex items-center gap-2">
+<button class="px-3 py-1.5 bg-surface-container rounded-lg text-label-sm font-label-sm text-on-surface hover:bg-surface-container-high transition-colors">Semua Peran</button>
+<button class="px-3 py-1.5 hover:bg-surface-container rounded-lg text-label-sm font-label-sm text-on-surface-variant transition-colors">Kasir</button>
+<button class="px-3 py-1.5 hover:bg-surface-container rounded-lg text-label-sm font-label-sm text-on-surface-variant transition-colors">Dapur</button>
+<button class="px-3 py-1.5 hover:bg-surface-container rounded-lg text-label-sm font-label-sm text-on-surface-variant transition-colors">Manajer</button>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-outline-variant/50 text-label-sm font-label-sm text-on-surface-variant">
+<th class="py-3 px-4">Karyawan</th>
+<th class="py-3 px-4">Peran &amp; Akses</th>
+<th class="py-3 px-4">PIN Kasir</th>
+<th class="py-3 px-4">Shift</th>
+<th class="py-3 px-4 text-right">Aksi</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/30 text-body-md">
+<tr class="hover:bg-surface-container/50 transition-colors">
+<td class="py-3.5 px-4 flex items-center gap-3">
+<div class="w-10 h-10 rounded-full overflow-hidden bg-surface-container-high">
+<img class="w-full h-full object-cover" data-alt="Professional headshot of a friendly young Indonesian female cashier with a warm smile, wearing a neat navy blue uniform shirt." src="https://lh3.googleusercontent.com/aida-public/AB6AXuANGiJdElY3YaA2ILlCURa3pxnWNF42_fkbpSZcjOwzhxABjsyHBGg-VrYFEw_uDTcR7IC-qvQeu-9nzsRrfqriDJg4Tw3MVUp1uTEoEympjtqOcvg0HPdm1pi8aEP3jlEozMyHsBl1ppI9_vThlE57unQ12dCmyi97K6BPvpFJc8tk0FLeEflYC3IlgL_Jz978AIYQ1KRaz1rWHvoAOAqY5niwW_uKoW0yWfSGzNc"/>
+</div>
+<div>
+<p class="font-bold text-on-surface">Siti Rahmawati</p>
+<p class="text-body-sm text-on-surface-variant">ID: EMP-001</p>
+</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full text-label-sm font-label-sm bg-primary-fixed text-on-primary-fixed">
+                      Kasir Senior
+                    </span>
+</td>
+<td class="py-3.5 px-4">
+<div class="flex items-center gap-2">
+<span class="font-mono bg-surface-container px-2 py-1 rounded text-label-sm tracking-widest text-on-surface">••••</span>
+<button class="text-on-surface-variant hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-sm" data-icon="visibility">visibility</span>
+</button>
+</div>
+</td>
+<td class="py-3.5 px-4 text-on-surface-variant">Pagi (08:00 - 16:00)</td>
+<td class="py-3.5 px-4 text-right">
+<button class="p-1.5 hover:bg-surface-container rounded-lg text-on-surface-variant hover:text-primary transition-colors">
+<span class="material-symbols-outlined" data-icon="more_vert">more_vert</span>
+</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container/50 transition-colors">
+<td class="py-3.5 px-4 flex items-center gap-3">
+<div class="w-10 h-10 rounded-full overflow-hidden bg-surface-container-high">
+<img class="w-full h-full object-cover" data-alt="Friendly professional portrait of an Indonesian male head chef wearing a white chef jacket and black apron inside a professional commercial kitchen." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAXXnjN0pe6MtOvWvB8e8IHuMdUPC6w5JliLi17XKnMDN4f3zjVGt2chj1sM4sXvtYU98DwuAaTUS8gl31W2iNgLlR9R0EnRfkUZ-CTyhJSXSGNghQKGAUX5814Xr0rohWbK38MLwiKPn7aQ0vrLqdFQLbtm27wn1kQUh3bbGbadRKwFtUrdeZ5PnkE2XOt2lofEF3mDElu54_tOT0A5Ug1mmzAalNH3jkUsQwBa0Y"/>
+</div>
+<div>
+<p class="font-bold text-on-surface">Ahmad Hidayat</p>
+<p class="text-body-sm text-on-surface-variant">ID: EMP-002</p>
+</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full text-label-sm font-label-sm bg-tertiary-fixed text-on-tertiary-fixed">
+                      Kepala Dapur
+                    </span>
+</td>
+<td class="py-3.5 px-4">
+<div class="flex items-center gap-2">
+<span class="font-mono bg-surface-container px-2 py-1 rounded text-label-sm tracking-widest text-on-surface">••••</span>
+<button class="text-on-surface-variant hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-sm" data-icon="visibility">visibility</span>
+</button>
+</div>
+</td>
+<td class="py-3.5 px-4 text-on-surface-variant">Pagi (08:00 - 16:00)</td>
+<td class="py-3.5 px-4 text-right">
+<button class="p-1.5 hover:bg-surface-container rounded-lg text-on-surface-variant hover:text-primary transition-colors">
+<span class="material-symbols-outlined" data-icon="more_vert">more_vert</span>
+</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container/50 transition-colors">
+<td class="py-3.5 px-4 flex items-center gap-3">
+<div class="w-10 h-10 rounded-full overflow-hidden bg-surface-container-high">
+<img class="w-full h-full object-cover" data-alt="Portrait of a young friendly Indonesian male waiter smiling, wearing a casual black polo shirt with the cafe logo." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAxqRs6PkgH82a08VnL5HHS49Z8yLjE_cSyV309vOkUAypfK88-KH5Lkug3sI8Me-fAWNvcCte_4m2cBf0ey9GZ-_yreyLCZIPoDFJHyYjik8Eqq-ALWMLVN6e7MAOPJIwlfp9kRaM1TV_Mm0WGYWZm_8LYuXp7QHU37KoNjez983HPnTKVc2Z_GRFEGq0lcooFKU7Fjam0ucurZQCVyka0qsmD-D-o14fzWvG_QtQ"/>
+</div>
+<div>
+<p class="font-bold text-on-surface">Budi Santoso</p>
+<p class="text-body-sm text-on-surface-variant">ID: EMP-003</p>
+</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full text-label-sm font-label-sm bg-secondary-fixed text-on-secondary-fixed">
+                      Pramusaji
+                    </span>
+</td>
+<td class="py-3.5 px-4">
+<div class="flex items-center gap-2">
+<span class="font-mono bg-surface-container px-2 py-1 rounded text-label-sm tracking-widest text-on-surface">••••</span>
+<button class="text-on-surface-variant hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-sm" data-icon="visibility">visibility</span>
+</button>
+</div>
+</td>
+<td class="py-3.5 px-4 text-on-surface-variant">Siang (15:00 - 23:00)</td>
+<td class="py-3.5 px-4 text-right">
+<button class="p-1.5 hover:bg-surface-container rounded-lg text-on-surface-variant hover:text-primary transition-colors">
+<span class="material-symbols-outlined" data-icon="more_vert">more_vert</span>
+</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container/50 transition-colors">
+<td class="py-3.5 px-4 flex items-center gap-3">
+<div class="w-10 h-10 rounded-full overflow-hidden bg-surface-container-high">
+<img class="w-full h-full object-cover" data-alt="Professional portrait of a smart Indonesian female store supervisor in a crisp grey blazer, smiling confidently." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAuq6ygPEWtceF5IR5pfH5Cw6pfkuirycwGUxGCp9Rb8uMgBfoPqAmjrNTgEirlRgH8gOOkVlz4qsUk1uSF-ukMGpUEZf6trbhNRbSk07XZ6oTT0v0LN3thFijiMOd3GAkCHRIRWQaBnSaKAzHzUOaKuujmtIqxxFurM-xjsbT7abqolsbRQ-9WFGiIhX1f3arrQSF3W6RpTRUSNnAOnk7yKv7G6YfoiLUdf2XNAm8"/>
+</div>
+<div>
+<p class="font-bold text-on-surface">Dewi Lestari</p>
+<p class="text-body-sm text-on-surface-variant">ID: EMP-004</p>
+</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full text-label-sm font-label-sm bg-primary-container text-on-primary-container">
+                      Store Manager
+                    </span>
+</td>
+<td class="py-3.5 px-4">
+<div class="flex items-center gap-2">
+<span class="font-mono bg-surface-container px-2 py-1 rounded text-label-sm tracking-widest text-on-surface">••••</span>
+<button class="text-on-surface-variant hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-sm" data-icon="visibility">visibility</span>
+</button>
+</div>
+</td>
+<td class="py-3.5 px-4 text-on-surface-variant">Full Time (09:00 - 18:00)</td>
+<td class="py-3.5 px-4 text-right">
+<button class="p-1.5 hover:bg-surface-container rounded-lg text-on-surface-variant hover:text-primary transition-colors">
+<span class="material-symbols-outlined" data-icon="more_vert">more_vert</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="flex items-center justify-between pt-4 border-t border-outline-variant/30">
+<p class="text-body-sm text-on-surface-variant">Menampilkan 4 dari 24 karyawan</p>
+<div class="flex items-center gap-2">
+<button class="px-3 py-1.5 bg-surface-container rounded-lg text-label-sm font-label-sm text-on-surface disabled:opacity-50">Sebelumnya</button>
+<button class="px-3 py-1.5 bg-primary text-on-primary rounded-lg text-label-sm font-label-sm">1</button>
+<button class="px-3 py-1.5 bg-surface-container rounded-lg text-label-sm font-label-sm text-on-surface hover:bg-surface-container-high">2</button>
+<button class="px-3 py-1.5 bg-surface-container rounded-lg text-label-sm font-label-sm text-on-surface hover:bg-surface-container-high">Selanjutnya</button>
+</div>
+</div>
+</div>
+<!-- Role Permissions & Shift Schedule Sidebar Component (Right col) -->
+<div class="flex flex-col gap-6">
+<!-- Shift Overview Widget -->
+<div class="glass-card rounded-2xl p-6 flex flex-col gap-4">
+<div class="flex items-center justify-between">
+<h3 class="text-headline-sm font-headline-sm text-on-surface">Jadwal Shift Hari Ini</h3>
+<span class="text-body-sm text-primary font-bold">Kamis, 24 Okt</span>
+</div>
+<div class="flex flex-col gap-3">
+<div class="p-3 rounded-xl bg-surface-container-low border border-outline-variant/30 flex items-center justify-between">
+<div>
+<p class="text-label-md font-label-md text-on-surface">Shift Pagi</p>
+<p class="text-body-sm text-on-surface-variant">08:00 - 16:00 WIB</p>
+</div>
+<div class="text-right">
+<span class="text-label-lg font-label-lg font-bold text-primary">10 Staff</span>
+<p class="text-body-sm text-on-surface-variant">Hadir semua</p>
+</div>
+</div>
+<div class="p-3 rounded-xl bg-surface-container-low border border-outline-variant/30 flex items-center justify-between">
+<div>
+<p class="text-label-md font-label-md text-on-surface">Shift Siang</p>
+<p class="text-body-sm text-on-surface-variant">15:00 - 23:00 WIB</p>
+</div>
+<div class="text-right">
+<span class="text-label-lg font-label-lg font-bold text-primary">8 Staff</span>
+<p class="text-body-sm text-on-surface-variant">Siap bertugas</p>
+</div>
+</div>
+</div>
+<button class="w-full py-2.5 bg-surface-container hover:bg-surface-container-high text-on-surface rounded-xl text-label-md font-label-md transition-all">
+              Atur Jadwal Mingguan
+            </button>
+</div>
+<!-- Roles & Permissions Matrix -->
+<div class="glass-card rounded-2xl p-6 flex flex-col gap-4">
+<div class="flex items-center justify-between">
+<h3 class="text-headline-sm font-headline-sm text-on-surface">Peran &amp; Hak Akses</h3>
+<span class="material-symbols-outlined text-outline" data-icon="admin_panel_settings">admin_panel_settings</span>
+</div>
+<div class="flex flex-col gap-3">
+<div class="flex items-center justify-between p-3 rounded-xl bg-surface-container/50">
+<div>
+<p class="text-label-md font-label-md text-on-surface">Store Manager</p>
+<p class="text-body-sm text-on-surface-variant">Akses penuh sistem POS &amp; laporan</p>
+</div>
+<span class="text-label-sm font-label-sm bg-primary text-on-primary px-2.5 py-1 rounded-full">2 Orang</span>
+</div>
+<div class="flex items-center justify-between p-3 rounded-xl bg-surface-container/50">
+<div>
+<p class="text-label-md font-label-md text-on-surface">Kasir</p>
+<p class="text-body-sm text-on-surface-variant">Buka laci kas, void item, diskon</p>
+</div>
+<span class="text-label-sm font-label-sm bg-secondary text-on-secondary px-2.5 py-1 rounded-full">12 Orang</span>
+</div>
+<div class="flex items-center justify-between p-3 rounded-xl bg-surface-container/50">
+<div>
+<p class="text-label-md font-label-md text-on-surface">Dapur / Bar</p>
+<p class="text-body-sm text-on-surface-variant">Kitchen Display System (KDS)</p>
+</div>
+<span class="text-label-sm font-label-sm bg-tertiary text-on-tertiary px-2.5 py-1 rounded-full">10 Orang</span>
+</div>
+</div>
+<button class="w-full py-2.5 border border-outline-variant hover:bg-surface-container text-on-surface rounded-xl text-label-md font-label-md transition-all">
+              Kelola Hak Akses Detail
+            </button>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

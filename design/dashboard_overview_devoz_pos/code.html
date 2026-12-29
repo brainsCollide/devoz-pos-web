@@ -1,0 +1,467 @@
+<!DOCTYPE html><html lang="en"><head><style id="stndz-custom-css"></style>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>DevOz POS - Dashboard Overview</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-container": "#cfd9ff",
+            "on-background": "#191c1e",
+            "secondary-fixed-dim": "#c3c0ff",
+            "on-primary-fixed": "#001848",
+            "inverse-surface": "#2d3133",
+            "error-container": "#ffdad6",
+            "primary": "#0040a5",
+            "surface-variant": "#e0e3e5",
+            "surface-container-lowest": "#ffffff",
+            "surface-dim": "#d8dadc",
+            "surface-tint": "#0055d4",
+            "on-tertiary-fixed-variant": "#812800",
+            "outline-variant": "#c3c6d7",
+            "surface-bright": "#f7f9fb",
+            "on-secondary-fixed-variant": "#372abf",
+            "surface-container": "#eceef0",
+            "inverse-on-surface": "#eff1f3",
+            "tertiary-fixed-dim": "#ffb59b",
+            "surface-container-highest": "#e0e3e5",
+            "on-error-container": "#93000a",
+            "inverse-primary": "#b2c5ff",
+            "on-secondary": "#ffffff",
+            "primary-fixed": "#dae2ff",
+            "background": "#f7f9fb",
+            "primary-container": "#0156d6",
+            "on-tertiary": "#ffffff",
+            "primary-fixed-dim": "#b2c5ff",
+            "on-secondary-container": "#fffbff",
+            "on-secondary-fixed": "#100069",
+            "on-primary": "#ffffff",
+            "outline": "#737686",
+            "error": "#ba1a1a",
+            "on-tertiary-container": "#ffd0c0",
+            "tertiary": "#832900",
+            "on-error": "#ffffff",
+            "on-tertiary-fixed": "#380d00",
+            "on-surface": "#191c1e",
+            "secondary-fixed": "#e3dfff",
+            "secondary": "#4e45d5",
+            "secondary-container": "#6860ef",
+            "surface-container-low": "#f2f4f6",
+            "surface-container-high": "#e6e8ea",
+            "on-primary-fixed-variant": "#003fa3",
+            "on-surface-variant": "#424654",
+            "tertiary-fixed": "#ffdbcf",
+            "surface": "#f7f9fb",
+            "tertiary-container": "#ab3800"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "2rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem",
+            "space-md": "1rem",
+            "gutter": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2.5rem"
+          },
+          "fontFamily": {
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "body-md": ["Plus Jakarta Sans"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "headline-lg-mobile": ["24px", {"lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "700"}],
+            "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+            "body-lg": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+            "headline-sm": ["18px", {"lineHeight": "24px", "fontWeight": "600"}],
+            "body-sm": ["12px", {"lineHeight": "16px", "fontWeight": "400"}],
+            "label-sm": ["12px", {"lineHeight": "16px", "fontWeight": "500"}],
+            "headline-md": ["24px", {"lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+            "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+            "label-md": ["14px", {"lineHeight": "20px", "fontWeight": "500"}]
+          }
+        }
+      }
+    }
+  </script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap"></head>
+<body class="bg-background text-on-background min-h-screen relative overflow-x-hidden">
+<!-- Soft Mesh Gradient Background -->
+<div class="fixed inset-0 pointer-events-none z-0 opacity-60">
+<div class="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] rounded-full bg-primary-fixed/40 blur-[120px]"></div>
+<div class="absolute bottom-[-10%] right-[-10%] w-[50vw] h-[50vw] rounded-full bg-secondary-fixed/40 blur-[120px]"></div>
+<div class="absolute top-[30%] right-[20%] w-[30vw] h-[30vw] rounded-full bg-tertiary-fixed/30 blur-[100px]"></div>
+</div>
+<!-- Side Navigation (Desktop) -->
+<aside class="hidden md:flex flex-col justify-between h-screen w-64 fixed z-50 bg-surface/65 dark:bg-inverse-surface/65 backdrop-blur-md border-r border-white/40 dark:border-outline/20 shadow-[0_8px_32px_0_rgba(1,86,214,0.08)] p-gutter">
+<div class="flex flex-col gap-space-lg">
+<div class="flex items-center gap-space-sm px-space-xs">
+<div class="w-10 h-10 rounded-xl bg-primary-container flex items-center justify-center text-on-primary shadow-md">
+<span class="material-symbols-outlined">point_of_sale</span>
+</div>
+<div>
+<h1 class="text-headline-sm font-headline-sm font-extrabold text-primary dark:text-inverse-primary">DevOz POS</h1>
+<p class="text-body-sm text-on-surface-variant">Owner Portal</p>
+</div>
+</div>
+<nav class="flex flex-col gap-space-xs mt-space-md">
+<!-- Overview (Active) -->
+<a class="flex items-center gap-space-md text-primary font-bold bg-primary-fixed/30 rounded-lg px-space-md py-space-sm transition-all duration-200" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dashboard</span>
+<span class="text-label-md">Overview</span>
+</a>
+<!-- Analytics -->
+<a class="flex items-center gap-space-md text-on-surface-variant px-space-md py-space-sm rounded-lg hover:bg-white/50 dark:hover:bg-inverse-surface/50 hover:text-primary transition-all duration-200" href="#">
+<span class="material-symbols-outlined">analytics</span>
+<span class="text-label-md">Analytics</span>
+</a>
+<!-- Inventory -->
+<a class="flex items-center gap-space-md text-on-surface-variant px-space-md py-space-sm rounded-lg hover:bg-white/50 dark:hover:bg-inverse-surface/50 hover:text-primary transition-all duration-200" href="#">
+<span class="material-symbols-outlined">inventory</span>
+<span class="text-label-md">Inventory</span>
+</a>
+<!-- Staff -->
+<a class="flex items-center gap-space-md text-on-surface-variant px-space-md py-space-sm rounded-lg hover:bg-white/50 dark:hover:bg-inverse-surface/50 hover:text-primary transition-all duration-200" href="#">
+<span class="material-symbols-outlined">group</span>
+<span class="text-label-md">Staff</span>
+</a>
+<!-- Settings -->
+<a class="flex items-center gap-space-md text-on-surface-variant px-space-md py-space-sm rounded-lg hover:bg-white/50 dark:hover:bg-inverse-surface/50 hover:text-primary transition-all duration-200" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="text-label-md">Settings</span>
+</a>
+</nav>
+</div>
+<div class="flex items-center gap-space-md pt-space-md border-t border-white/20">
+<div class="w-10 h-10 rounded-full bg-surface-variant flex items-center justify-center font-bold text-on-surface-variant">
+        DO
+      </div>
+<div class="overflow-hidden">
+<p class="text-label-md font-bold truncate">Devin Owner</p>
+<p class="text-body-sm text-on-surface-variant truncate">owner@devozpos.com</p>
+</div>
+</div>
+</aside>
+<!-- Main Content Wrapper -->
+<div class="md:pl-64 flex flex-col min-h-screen relative z-10">
+<!-- Top App Bar -->
+<header class="sticky top-0 z-40 bg-surface/65 dark:bg-inverse-surface/65 backdrop-blur-md border-b border-white/40 dark:border-outline/20 shadow-[0_8px_32px_0_rgba(1,86,214,0.08)] flex justify-between items-center w-full px-gutter py-space-md">
+<div class="flex items-center gap-space-md">
+<button class="md:hidden text-primary p-space-xs rounded-lg hover:bg-white/40 transition-all duration-200">
+<span class="material-symbols-outlined">menu</span>
+</button>
+<h2 class="text-headline-md font-headline-md font-bold text-primary dark:text-inverse-primary">Dashboard</h2>
+</div>
+<div class="flex items-center gap-space-md">
+<div class="relative hidden sm:block">
+<span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-outline">
+<span class="material-symbols-outlined text-sm">search</span>
+</span>
+<input class="bg-white/50 dark:bg-inverse-surface/50 border border-white/40 rounded-lg pl-10 pr-space-md py-2 text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary w-64 backdrop-blur-sm" placeholder="Search orders, products..." type="text">
+</div>
+<button class="w-10 h-10 rounded-lg bg-white/50 border border-white/40 flex items-center justify-center text-on-surface-variant hover:bg-white/80 hover:text-primary transition-all duration-200 relative">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-error"></span>
+</button>
+</div>
+</header>
+<!-- Scrollable Content Canvas -->
+<main class="flex-1 p-gutter md:p-space-xl flex flex-col gap-space-lg max-w-7xl mx-auto w-full">
+<!-- Greeting Banner -->
+<section class="bg-white/65 dark:bg-inverse-surface/65 backdrop-blur-md border border-white/40 dark:border-outline/20 shadow-[0_8px_32px_0_rgba(1,86,214,0.08)] rounded-2xl p-space-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-space-md relative overflow-hidden">
+<div class="absolute right-0 top-0 w-1/3 h-full bg-gradient-to-l from-primary-fixed/20 to-transparent pointer-events-none"></div>
+<div class="flex flex-col gap-space-xs relative z-10">
+<span class="text-label-sm font-semibold text-primary uppercase tracking-wider">Store Location: Grand Metropolitan Hub</span>
+<h3 class="text-headline-lg font-headline-lg text-on-surface">Selamat Pagi, Devin! 👋</h3>
+<p class="text-body-md text-on-surface-variant">Here is your high-level performance snapshot for today. All registers are operating smoothly.</p>
+</div>
+<div class="flex items-center gap-space-sm relative z-10">
+<button class="bg-primary hover:bg-primary-container text-on-primary px-space-md py-2.5 rounded-lg text-label-md font-semibold transition-all duration-200 flex items-center gap-space-xs shadow-md">
+<span class="material-symbols-outlined text-sm">download</span>
+            Export Report
+          </button>
+</div>
+</section>
+<!-- 4 Clean KPI Cards -->
+<section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md">
+<!-- KPI 1: Total Penjualan -->
+<div class="bg-white/65 dark:bg-inverse-surface/65 backdrop-blur-md border border-white/40 dark:border-outline/20 shadow-[0_8px_32px_0_rgba(1,86,214,0.08)] rounded-2xl p-space-lg flex flex-col justify-between hover:bg-white/80 transition-all duration-200">
+<div class="flex justify-between items-start">
+<span class="text-label-md font-medium text-on-surface-variant">Total Penjualan</span>
+<div class="w-10 h-10 rounded-xl bg-primary-fixed/40 text-primary flex items-center justify-center">
+<span class="material-symbols-outlined">payments</span>
+</div>
+</div>
+<div class="mt-space-md">
+<h4 class="text-headline-lg font-headline-lg text-on-surface tabular-nums">Rp 14.850.000</h4>
+<div class="flex items-center gap-space-xs mt-space-xs text-secondary-fixed-dim text-body-sm font-semibold">
+<span class="material-symbols-outlined text-sm text-secondary">trending_up</span>
+<span class="text-secondary">+12.4% from yesterday</span>
+</div>
+</div>
+</div>
+<!-- KPI 2: Transaksi -->
+<div class="bg-white/65 dark:bg-inverse-surface/65 backdrop-blur-md border border-white/40 dark:border-outline/20 shadow-[0_8px_32px_0_rgba(1,86,214,0.08)] rounded-2xl p-space-lg flex flex-col justify-between hover:bg-white/80 transition-all duration-200">
+<div class="flex justify-between items-start">
+<span class="text-label-md font-medium text-on-surface-variant">Transaksi</span>
+<div class="w-10 h-10 rounded-xl bg-secondary-fixed/40 text-secondary flex items-center justify-center">
+<span class="material-symbols-outlined">receipt_long</span>
+</div>
+</div>
+<div class="mt-space-md">
+<h4 class="text-headline-lg font-headline-lg text-on-surface tabular-nums">128</h4>
+<div class="flex items-center gap-space-xs mt-space-xs text-body-sm text-secondary">
+<span class="material-symbols-outlined text-sm">trending_up</span>
+<span>+5.8% vs last week</span>
+</div>
+</div>
+</div>
+<!-- KPI 3: Rata-rata Struk -->
+<div class="bg-white/65 dark:bg-inverse-surface/65 backdrop-blur-md border border-white/40 dark:border-outline/20 shadow-[0_8px_32px_0_rgba(1,86,214,0.08)] rounded-2xl p-space-lg flex flex-col justify-between hover:bg-white/80 transition-all duration-200">
+<div class="flex justify-between items-start">
+<span class="text-label-md font-medium text-on-surface-variant">Rata-rata Struk</span>
+<div class="w-10 h-10 rounded-xl bg-tertiary-fixed/40 text-tertiary flex items-center justify-center">
+<span class="material-symbols-outlined">query_stats</span>
+</div>
+</div>
+<div class="mt-space-md">
+<h4 class="text-headline-lg font-headline-lg text-on-surface tabular-nums">Rp 115.859</h4>
+<div class="flex items-center gap-space-xs mt-space-xs text-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-sm text-outline">remove</span>
+<span>Stable avg ticket</span>
+</div>
+</div>
+</div>
+<!-- KPI 4: Total Produk Terjual -->
+<div class="bg-white/65 dark:bg-inverse-surface/65 backdrop-blur-md border border-white/40 dark:border-outline/20 shadow-[0_8px_32px_0_rgba(1,86,214,0.08)] rounded-2xl p-space-lg flex flex-col justify-between hover:bg-white/80 transition-all duration-200">
+<div class="flex justify-between items-start">
+<span class="text-label-md font-medium text-on-surface-variant">Total Produk Terjual</span>
+<div class="w-10 h-10 rounded-xl bg-primary-fixed/40 text-primary flex items-center justify-center">
+<span class="material-symbols-outlined">inventory_2</span>
+</div>
+</div>
+<div class="mt-space-md">
+<h4 class="text-headline-lg font-headline-lg text-on-surface tabular-nums">342 pcs</h4>
+<div class="flex items-center gap-space-xs mt-space-xs text-body-sm text-secondary">
+<span class="material-symbols-outlined text-sm">trending_up</span>
+<span>+18.2% volume</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Bento Grid Section: Real-time Sales Trend Chart & Low Stock Alerts -->
+<section class="grid grid-cols-1 lg:grid-cols-3 gap-space-lg">
+<!-- Real-time Sales Trend Chart Placeholder (2 Cols) -->
+<div class="lg:col-span-2 bg-white/65 dark:bg-inverse-surface/65 backdrop-blur-md border border-white/40 dark:border-outline/20 shadow-[0_8px_32px_0_rgba(1,86,214,0.08)] rounded-2xl p-space-lg flex flex-col justify-between">
+<div class="flex justify-between items-center mb-space-md">
+<div>
+<h4 class="text-headline-sm font-headline-sm text-on-surface">Real-Time Sales Trend</h4>
+<p class="text-body-sm text-on-surface-variant">Hourly revenue tracking for today</p>
+</div>
+<div class="flex items-center gap-space-xs bg-surface-container-high px-space-sm py-1 rounded-lg">
+<span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
+<span class="text-label-sm font-medium text-on-surface-variant">Live Data</span>
+</div>
+</div>
+<!-- Chart Mock Visual using Tailwind Gradients -->
+<div class="h-64 w-full flex items-end gap-3 pt-space-lg pb-space-sm px-space-xs border-b border-outline-variant/30 relative">
+<!-- Grid lines -->
+<div class="absolute inset-x-0 top-0 border-t border-outline-variant/20"></div>
+<div class="absolute inset-x-0 top-1/3 border-t border-outline-variant/20"></div>
+<div class="absolute inset-x-0 top-2/3 border-t border-outline-variant/20"></div>
+<!-- Bar items -->
+<div class="flex-1 flex flex-col items-center gap-space-xs h-full justify-end group">
+<div class="w-full bg-primary-container/40 group-hover:bg-primary-container rounded-t-lg transition-all duration-300 h-[30%]"></div>
+<span class="text-body-sm text-on-surface-variant">09:00</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-space-xs h-full justify-end group">
+<div class="w-full bg-primary-container/50 group-hover:bg-primary-container rounded-t-lg transition-all duration-300 h-[45%]"></div>
+<span class="text-body-sm text-on-surface-variant">10:00</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-space-xs h-full justify-end group">
+<div class="w-full bg-primary-container/80 group-hover:bg-primary-container rounded-t-lg transition-all duration-300 h-[70%]"></div>
+<span class="text-body-sm text-on-surface-variant">11:00</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-space-xs h-full justify-end group">
+<div class="w-full bg-primary-container rounded-t-lg transition-all duration-300 h-[95%] shadow-lg shadow-primary/20"></div>
+<span class="text-body-sm text-on-surface-variant font-bold text-primary">12:00</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-space-xs h-full justify-end group">
+<div class="w-full bg-primary-container/60 group-hover:bg-primary-container rounded-t-lg transition-all duration-300 h-[60%]"></div>
+<span class="text-body-sm text-on-surface-variant">13:00</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-space-xs h-full justify-end group">
+<div class="w-full bg-primary-container/40 group-hover:bg-primary-container rounded-t-lg transition-all duration-300 h-[50%]"></div>
+<span class="text-body-sm text-on-surface-variant">14:00</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-space-xs h-full justify-end group">
+<div class="w-full bg-primary-container/70 group-hover:bg-primary-container rounded-t-lg transition-all duration-300 h-[75%]"></div>
+<span class="text-body-sm text-on-surface-variant">15:00</span>
+</div>
+</div>
+<div class="flex justify-between items-center mt-space-md pt-space-xs">
+<span class="text-body-sm text-on-surface-variant">Peak hour recorded at 12:00 PM with Rp 3.200.000 sales</span>
+<a class="text-label-md font-semibold text-primary hover:underline" href="#">Detailed Analytics →</a>
+</div>
+</div>
+<!-- Low Stock Alerts Widget (1 Col) -->
+<div class="bg-white/65 dark:bg-inverse-surface/65 backdrop-blur-md border border-white/40 dark:border-outline/20 shadow-[0_8px_32px_0_rgba(1,86,214,0.08)] rounded-2xl p-space-lg flex flex-col justify-between">
+<div>
+<div class="flex justify-between items-center mb-space-md">
+<h4 class="text-headline-sm font-headline-sm text-on-surface">Low Stock Alerts</h4>
+<span class="bg-error-container text-on-error-container text-label-sm font-bold px-space-sm py-0.5 rounded-full">3 Items</span>
+</div>
+<p class="text-body-sm text-on-surface-variant mb-space-md">Products requiring immediate inventory restocking</p>
+<div class="flex flex-col gap-space-md">
+<!-- Item 1 -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low/50 border border-white/40">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-error-container text-error flex items-center justify-center font-bold">
+<span class="material-symbols-outlined">warning</span>
+</div>
+<div>
+<h5 class="text-label-md font-bold text-on-surface">Arabica Beans 500g</h5>
+<p class="text-body-sm text-error font-medium">Only 3 units left</p>
+</div>
+</div>
+<button class="px-space-sm py-1 text-label-sm font-semibold bg-white border border-outline-variant rounded-lg hover:bg-primary hover:text-on-primary transition-all">Restock</button>
+</div>
+<!-- Item 2 -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low/50 border border-white/40">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-error-container text-error flex items-center justify-center font-bold">
+<span class="material-symbols-outlined">warning</span>
+</div>
+<div>
+<h5 class="text-label-md font-bold text-on-surface">Almond Milk 1L</h5>
+<p class="text-body-sm text-error font-medium">Only 5 units left</p>
+</div>
+</div>
+<button class="px-space-sm py-1 text-label-sm font-semibold bg-white border border-outline-variant rounded-lg hover:bg-primary hover:text-on-primary transition-all">Restock</button>
+</div>
+<!-- Item 3 -->
+<div class="flex items-center justify-between p-space-sm rounded-xl bg-surface-container-low/50 border border-white/40">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-error-container text-error flex items-center justify-center font-bold">
+<span class="material-symbols-outlined">warning</span>
+</div>
+<div>
+<h5 class="text-label-md font-bold text-on-surface">Matcha Powder 250g</h5>
+<p class="text-body-sm text-error font-medium">Only 2 units left</p>
+</div>
+</div>
+<button class="px-space-sm py-1 text-label-sm font-semibold bg-white border border-outline-variant rounded-lg hover:bg-primary hover:text-on-primary transition-all">Restock</button>
+</div>
+</div>
+</div>
+<div class="mt-space-lg pt-space-sm border-t border-outline-variant/30 text-center">
+<a class="text-label-md font-semibold text-primary hover:underline" href="#">Manage All Inventory →</a>
+</div>
+</div>
+</section>
+<!-- Recent Transactions Table -->
+<section class="bg-white/65 dark:bg-inverse-surface/65 backdrop-blur-md border border-white/40 dark:border-outline/20 shadow-[0_8px_32px_0_rgba(1,86,214,0.08)] rounded-2xl p-space-lg flex flex-col gap-space-md">
+<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-space-sm">
+<div>
+<h4 class="text-headline-sm font-headline-sm text-on-surface">Recent Transactions</h4>
+<p class="text-body-sm text-on-surface-variant">Latest checkout activities across POS registers</p>
+</div>
+<div class="flex items-center gap-space-sm">
+<button class="px-space-md py-1.5 rounded-lg border border-outline-variant text-label-md font-medium text-on-surface bg-white/50 hover:bg-white transition-all">Filter</button>
+<button class="px-space-md py-1.5 rounded-lg bg-primary text-on-primary text-label-md font-medium hover:bg-primary-container transition-all">View All</button>
+</div>
+</div>
+<div class="overflow-x-auto w-full mt-space-sm">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-outline-variant/30 text-label-sm font-semibold text-on-surface-variant">
+<th class="py-space-sm px-space-sm">Order ID</th>
+<th class="py-space-sm px-space-sm">Time</th>
+<th class="py-space-sm px-space-sm">Customer</th>
+<th class="py-space-sm px-space-sm">Items</th>
+<th class="py-space-sm px-space-sm">Total</th>
+<th class="py-space-sm px-space-sm">Payment</th>
+<th class="py-space-sm px-space-sm text-right">Status</th>
+</tr>
+</thead>
+<tbody class="text-body-md text-on-surface divide-y divide-outline-variant/20">
+<tr class="hover:bg-white/40 transition-all">
+<td class="py-space-md px-space-sm font-bold text-primary">#TRX-9482</td>
+<td class="py-space-md px-space-sm text-on-surface-variant">12:42 PM</td>
+<td class="py-space-md px-space-sm">Siti Rahma</td>
+<td class="py-space-md px-space-sm">3 items</td>
+<td class="py-space-md px-space-sm font-bold tabular-nums">Rp 145.000</td>
+<td class="py-space-md px-space-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-sm text-secondary">qr_code_2</span>
+<span>QRIS</span>
+</td>
+<td class="py-space-md px-space-sm text-right">
+<span class="bg-secondary-fixed/50 text-on-secondary-fixed font-bold text-label-sm px-2.5 py-1 rounded-full">Success</span>
+</td>
+</tr>
+<tr class="hover:bg-white/40 transition-all">
+<td class="py-space-md px-space-sm font-bold text-primary">#TRX-9481</td>
+<td class="py-space-md px-space-sm text-on-surface-variant">12:35 PM</td>
+<td class="py-space-md px-space-sm">Budi Santoso</td>
+<td class="py-space-md px-space-sm">1 item</td>
+<td class="py-space-md px-space-sm font-bold tabular-nums">Rp 35.000</td>
+<td class="py-space-md px-space-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-sm text-primary">credit_card</span>
+<span>Card</span>
+</td>
+<td class="py-space-md px-space-sm text-right">
+<span class="bg-secondary-fixed/50 text-on-secondary-fixed font-bold text-label-sm px-2.5 py-1 rounded-full">Success</span>
+</td>
+</tr>
+<tr class="hover:bg-white/40 transition-all">
+<td class="py-space-md px-space-sm font-bold text-primary">#TRX-9480</td>
+<td class="py-space-md px-space-sm text-on-surface-variant">12:20 PM</td>
+<td class="py-space-md px-space-sm">Guest Walk-in</td>
+<td class="py-space-md px-space-sm">4 items</td>
+<td class="py-space-md px-space-sm font-bold tabular-nums">Rp 210.000</td>
+<td class="py-space-md px-space-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-sm text-tertiary">payments</span>
+<span>Cash</span>
+</td>
+<td class="py-space-md px-space-sm text-right">
+<span class="bg-secondary-fixed/50 text-on-secondary-fixed font-bold text-label-sm px-2.5 py-1 rounded-full">Success</span>
+</td>
+</tr>
+<tr class="hover:bg-white/40 transition-all">
+<td class="py-space-md px-space-sm font-bold text-primary">#TRX-9479</td>
+<td class="py-space-md px-space-sm text-on-surface-variant">12:15 PM</td>
+<td class="py-space-md px-space-sm">Jessica Wijaya</td>
+<td class="py-space-md px-space-sm">2 items</td>
+<td class="py-space-md px-space-sm font-bold tabular-nums">Rp 85.000</td>
+<td class="py-space-md px-space-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-sm text-secondary">qr_code_2</span>
+<span>QRIS</span>
+</td>
+<td class="py-space-md px-space-sm text-right">
+<span class="bg-secondary-fixed/50 text-on-secondary-fixed font-bold text-label-sm px-2.5 py-1 rounded-full">Success</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+</body></html>

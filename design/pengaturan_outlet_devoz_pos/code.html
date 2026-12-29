@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+
+<html lang="id"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Pengaturan Outlet - Resto &amp; Retail POS</title>
+<!-- Tailwind CSS v3 -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container-lowest": "#ffffff",
+            "inverse-primary": "#b2c5ff",
+            "tertiary": "#394767",
+            "surface-bright": "#f6f9ff",
+            "inverse-surface": "#2a3138",
+            "on-tertiary": "#ffffff",
+            "on-secondary": "#ffffff",
+            "primary-fixed": "#dae2ff",
+            "on-primary-fixed-variant": "#003fa3",
+            "tertiary-container": "#515f80",
+            "surface-container": "#e7eff7",
+            "primary": "#0040a5",
+            "primary-fixed-dim": "#b2c5ff",
+            "error": "#ba1a1a",
+            "outline": "#737686",
+            "on-primary-fixed": "#001848",
+            "on-surface": "#151c23",
+            "primary-container": "#0156d6",
+            "on-tertiary-container": "#ccdaff",
+            "surface-tint": "#0055d4",
+            "on-tertiary-fixed-variant": "#384666",
+            "secondary-fixed-dim": "#b4c5ff",
+            "surface-dim": "#d4dbe3",
+            "outline-variant": "#c3c6d7",
+            "error-container": "#ffdad6",
+            "on-tertiary-fixed": "#0b1b38",
+            "on-background": "#151c23",
+            "on-error": "#ffffff",
+            "inverse-on-surface": "#eaf1fa",
+            "surface-container-highest": "#dce3ec",
+            "surface-container-high": "#e2e9f2",
+            "background": "#f6f9ff",
+            "on-primary-container": "#cfd9ff",
+            "secondary-fixed": "#dbe1ff",
+            "secondary": "#0051d5",
+            "surface-variant": "#dce3ec",
+            "secondary-container": "#316bf3",
+            "on-secondary-fixed-variant": "#003ea8",
+            "surface-container-low": "#edf4fd",
+            "tertiary-fixed-dim": "#b8c6ec",
+            "on-error-container": "#93000a",
+            "tertiary-fixed": "#d8e2ff",
+            "on-surface-variant": "#424654",
+            "on-secondary-container": "#fefcff",
+            "surface": "#f6f9ff",
+            "on-secondary-fixed": "#00174b",
+            "on-primary": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "16px",
+            "space-xl": "32px",
+            "space-xs": "4px",
+            "margin": "24px",
+            "space-lg": "24px",
+            "space-sm": "8px",
+            "gutter": "24px"
+          },
+          "fontFamily": {
+            "body-md": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"],
+            "label-lg": ["Plus Jakarta Sans"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "600" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background min-h-screen flex antialiased">
+<!-- SideNavBar -->
+<aside class="fixed top-0 left-0 h-full w-[260px] flex flex-col justify-between p-4 z-40 border-r border-outline-variant bg-surface-container-low shadow-sm">
+<div class="flex flex-col gap-6">
+<!-- Header -->
+<div class="flex items-center gap-3 px-2 py-2">
+<div class="w-10 h-10 rounded-xl bg-primary-container flex items-center justify-center text-on-primary font-bold">
+<span class="material-symbols-outlined text-on-primary">point_of_sale</span>
+</div>
+<div>
+<h1 class="text-headline-md font-extrabold text-primary">Resto &amp; Retail POS</h1>
+<p class="text-body-sm text-on-surface-variant">Back-Office Portal</p>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav class="flex flex-col gap-1">
+<a class="flex items-center gap-3 text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface px-4 py-2 rounded-lg text-label-lg transition-all duration-200" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+          Overview
+        </a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface px-4 py-2 rounded-lg text-label-lg transition-all duration-200" href="#">
+<span class="material-symbols-outlined">inventory_2</span>
+          Produk &amp; Kategori
+        </a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface px-4 py-2 rounded-lg text-label-lg transition-all duration-200" href="#">
+<span class="material-symbols-outlined">warehouse</span>
+          Inventori Bahan
+        </a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface px-4 py-2 rounded-lg text-label-lg transition-all duration-200" href="#">
+<span class="material-symbols-outlined">table_restaurant</span>
+          Meja &amp; Area
+        </a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface px-4 py-2 rounded-lg text-label-lg transition-all duration-200" href="#">
+<span class="material-symbols-outlined">badge</span>
+          Karyawan
+        </a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface px-4 py-2 rounded-lg text-label-lg transition-all duration-200" href="#">
+<span class="material-symbols-outlined">analytics</span>
+          Laporan
+        </a>
+<a class="flex items-center gap-3 bg-primary text-on-primary font-bold px-4 py-2 rounded-lg text-label-lg shadow-sm transition-all duration-200 scale-[0.98]" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">settings</span>
+          Pengaturan Outlet
+        </a>
+</nav>
+</div>
+<!-- CTA Upgrade -->
+<div class="p-4 bg-surface-container rounded-xl flex flex-col gap-3 border border-outline-variant">
+<div class="flex items-center justify-between">
+<span class="text-label-sm px-2 py-0.5 bg-primary-fixed text-on-primary-fixed rounded">PRO PLAN</span>
+<span class="material-symbols-outlined text-primary">verified</span>
+</div>
+<div>
+<p class="text-body-sm font-bold text-on-surface">Enterprise Active</p>
+<p class="text-body-sm text-on-surface-variant text-[12px]">Berlaku hingga Des 2025</p>
+</div>
+<button class="w-full py-2 bg-primary text-on-primary rounded-lg text-label-md hover:bg-primary-container transition-all">
+        Upgrade Plan
+      </button>
+</div>
+</aside>
+<!-- Main Wrapper -->
+<div class="flex-1 ml-[260px] flex flex-col min-h-screen">
+<!-- TopNavBar -->
+<header class="flex justify-between items-center w-full px-6 py-4 bg-surface shadow-sm sticky top-0 z-30">
+<div class="flex items-center gap-4">
+<h2 class="text-headline-sm font-headline-sm font-bold text-primary">Overview</h2>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-2.5 text-outline text-sm">search</span>
+<input class="pl-9 pr-4 py-1.5 bg-surface-container-low border border-outline-variant rounded-lg text-body-md w-72 focus:outline-none focus:border-primary" placeholder="Cari menu, transaksi, atau pengaturan..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<button class="px-3 py-1.5 bg-surface-container rounded-lg text-label-lg text-on-surface flex items-center gap-2 border border-outline-variant hover:bg-surface-container-highest">
+<span class="material-symbols-outlined text-sm">storefront</span>
+          Outlet Cabang Utama
+        </button>
+<button class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-on-surface hover:bg-surface-container-highest relative">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-2 right-2 w-2 h-2 bg-error rounded-full"></span>
+</button>
+<button class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-on-surface hover:bg-surface-container-highest">
+<span class="material-symbols-outlined">help</span>
+</button>
+<div class="w-10 h-10 rounded-full bg-primary-fixed flex items-center justify-center font-bold text-primary-fixed-dim overflow-hidden border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Professional owner profile avatar portrait of a confident business person with clean lighting, corporate style, high quality corporate headshot photography" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAGohj3l2hXko8STk8MTwg15c2zURVM0co5dXm-m998YJp7iPOuqwmMKnXE7dc0CwO21EMGStfoAl3Kvef2Or_om1ro57uz8DMGxqed0sH3P3Zr_21tPdD-vhcjlguLxsToPvh6DiuYWQKnafaavnTP8J2TlwgElBAcammc9YW6VP1rEX-LyTlnKfy5ClgNJKp7k5HgEvr5PA0KihdCloHgxGy4U3airl35kuJD1gc"/>
+</div>
+</div>
+</header>
+<!-- Content Canvas -->
+<main class="p-8 max-w-7xl w-full mx-auto flex flex-col gap-6">
+<!-- Unsaved Changes Alert Bar -->
+<div class="hidden items-center justify-between bg-primary-fixed border border-primary-fixed-dim p-4 rounded-xl shadow-sm transition-all" id="unsaved-banner">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-on-primary-fixed">info</span>
+<span class="text-body-md text-on-primary-fixed font-semibold">Anda memiliki perubahan yang belum disimpan.</span>
+</div>
+<div class="flex items-center gap-3">
+<button class="px-4 py-1.5 text-on-primary-fixed text-label-md hover:bg-surface-container-low rounded-lg" onclick="resetForm()">Batalkan</button>
+<button class="px-4 py-1.5 bg-primary text-on-primary text-label-md rounded-lg shadow hover:bg-primary-container" onclick="saveChanges()">Simpan Perubahan</button>
+</div>
+</div>
+<!-- Success Toast Notification -->
+<div class="hidden items-center gap-3 bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-xl shadow-sm transition-all" id="success-toast">
+<span class="material-symbols-outlined text-emerald-600">check_circle</span>
+<span class="text-body-md font-semibold">Perubahan berhasil disimpan! Pengaturan outlet telah diperbarui.</span>
+</div>
+<!-- Page Header -->
+<div class="flex flex-col gap-1">
+<h3 class="text-headline-lg font-headline-lg text-on-surface">Pengaturan Outlet &amp; Bisnis</h3>
+<p class="text-body-md text-on-surface-variant">Kelola profil operasional, pajak, struk pembayaran, dan perangkat keras POS Anda di sini.</p>
+</div>
+<!-- Vertical / Horizontal Sub-navigation Tabs -->
+<div class="flex border-b border-outline-variant gap-8 overflow-x-auto">
+<button class="tab-btn pb-3 text-label-lg font-bold text-primary border-b-2 border-primary flex items-center gap-2 whitespace-nowrap" id="tab-profil" onclick="switchTab('profil')">
+<span class="material-symbols-outlined text-sm">store</span>
+          Profil Outlet
+        </button>
+<button class="tab-btn pb-3 text-label-lg font-medium text-on-surface-variant hover:text-on-surface flex items-center gap-2 whitespace-nowrap" id="tab-pajak" onclick="switchTab('pajak')">
+<span class="material-symbols-outlined text-sm">receipt_long</span>
+          Pajak &amp; Service
+        </button>
+<button class="tab-btn pb-3 text-label-lg font-medium text-on-surface-variant hover:text-on-surface flex items-center gap-2 whitespace-nowrap" id="tab-struk" onclick="switchTab('struk')">
+<span class="material-symbols-outlined text-sm">print</span>
+          Struk &amp; Nota
+        </button>
+<button class="tab-btn pb-3 text-label-lg font-medium text-on-surface-variant hover:text-on-surface flex items-center gap-2 whitespace-nowrap" id="tab-pembayaran" onclick="switchTab('pembayaran')">
+<span class="material-symbols-outlined text-sm">payments</span>
+          Metode Pembayaran
+        </button>
+<button class="tab-btn pb-3 text-label-lg font-medium text-on-surface-variant hover:text-on-surface flex items-center gap-2 whitespace-nowrap" id="tab-perangkat" onclick="switchTab('perangkat')">
+<span class="material-symbols-outlined text-sm">devices</span>
+          Perangkat POS
+        </button>
+<button class="tab-btn pb-3 text-label-lg font-medium text-on-surface-variant hover:text-on-surface flex items-center gap-2 whitespace-nowrap" id="tab-langganan" onclick="switchTab('langganan')">
+<span class="material-symbols-outlined text-sm">workspace_premium</span>
+          Langganan
+        </button>
+</div>
+<!-- Tab Content Area -->
+<div class="flex flex-col gap-6">
+<!-- 1. PROFIL OUTLET TAB -->
+<div class="tab-content flex flex-col gap-6" id="content-profil">
+<div class="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant shadow-sm flex flex-col gap-6">
+<div class="border-b border-outline-variant pb-4">
+<h4 class="text-headline-sm font-headline-sm text-on-surface">Informasi Umum Outlet</h4>
+<p class="text-body-sm text-on-surface-variant">Detail informasi ini akan dicetak pada struk dan terlihat oleh pelanggan.</p>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<div class="flex flex-col gap-2">
+<label class="text-label-md font-semibold text-on-surface">Nama Toko / Outlet</label>
+<input class="px-4 py-2.5 bg-surface border border-outline-variant rounded-xl text-body-md focus:outline-none focus:border-primary" oninput="triggerUnsaved()" type="text" value="DevOz Resto &amp; Cafe Sudirman"/>
+<span class="text-body-sm text-on-surface-variant">Nama resmi yang tampil di aplikasi kasir.</span>
+</div>
+<div class="flex flex-col gap-2">
+<label class="text-label-md font-semibold text-on-surface">Kategori Usaha</label>
+<select class="px-4 py-2.5 bg-surface border border-outline-variant rounded-xl text-body-md focus:outline-none focus:border-primary" onchange="triggerUnsaved()">
+<option selected="">Restoran &amp; Cafe</option>
+<option>Retail / Toko Kelontong</option>
+<option>Coffee Shop</option>
+<option>Salon &amp; Barbershop</option>
+</select>
+<span class="text-body-sm text-on-surface-variant">Menentukan fitur pajak &amp; layout meja otomatis.</span>
+</div>
+<div class="flex flex-col gap-2">
+<label class="text-label-md font-semibold text-on-surface">Nomor Telepon Outlet</label>
+<input class="px-4 py-2.5 bg-surface border border-outline-variant rounded-xl text-body-md focus:outline-none focus:border-primary" oninput="triggerUnsaved()" type="text" value="021-5558932"/>
+</div>
+<div class="flex flex-col gap-2">
+<label class="text-label-md font-semibold text-on-surface">Email Bisnis</label>
+<input class="px-4 py-2.5 bg-surface border border-outline-variant rounded-xl text-body-md focus:outline-none focus:border-primary" oninput="triggerUnsaved()" type="email" value="sudirman@devozpos.id"/>
+</div>
+<div class="flex flex-col gap-2 md:col-span-2">
+<label class="text-label-md font-semibold text-on-surface">Alamat Lengkap</label>
+<textarea class="px-4 py-2.5 bg-surface border border-outline-variant rounded-xl text-body-md focus:outline-none focus:border-primary" oninput="triggerUnsaved()" rows="3">Jl. Jendral Sudirman No. Kav 52-53, Senayan, Kebayoran Baru, Jakarta Selatan 12190</textarea>
+</div>
+</div>
+<!-- Logo Upload Section -->
+<div class="flex flex-col gap-4 pt-4 border-t border-outline-variant">
+<label class="text-label-md font-semibold text-on-surface">Logo Outlet (Cetak Struk &amp; Layar Pelanggan)</label>
+<div class="flex items-center gap-6">
+<div class="w-20 h-20 rounded-xl bg-surface-container border border-outline-variant flex items-center justify-center overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="High resolution minimalist restaurant corporate logo emblem design featuring clean typography and modern vector aesthetic on light background" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAOnx5g2qf7hBtwwcBf_JtsYxsA1Ue_Pvjs5tZnbQVBSx8DzbL91wt6KBWYxv5z8xQmA7d6d73qhBHCvqJy1L4UHRk7UG0uwhbMOywx-MxmSQ1fSETWHxf0kuVJH5F5i6JLtca1LzZKQy5Zz8PUQz9ZxWExoxLXBrrSWIZoPhmWZAPZg5f16MIDF4deG0miojr2gHRp-QRdSkJB_ZLG4flMg7wmhSNFElNw2DcahrY"/>
+</div>
+<div class="flex flex-col gap-2">
+<div class="flex gap-3">
+<button class="px-4 py-2 bg-primary text-on-primary rounded-lg text-label-md hover:bg-primary-container">Unggah Logo Baru</button>
+<button class="px-4 py-2 bg-surface border border-outline-variant text-error rounded-lg text-label-md hover:bg-error-container">Hapus</button>
+</div>
+<p class="text-body-sm text-on-surface-variant">Format PNG, JPG, atau SVG maks 2MB. Rekomendasi 500x500px.</p>
+</div>
+</div>
+</div>
+<div class="flex justify-end pt-4">
+<button class="px-6 py-2.5 bg-primary text-on-primary rounded-xl text-label-lg font-bold shadow hover:bg-primary-container" onclick="saveChanges()">Simpan Perubahan</button>
+</div>
+</div>
+</div>
+<!-- 2. PAJAK & SERVICE TAB -->
+<div class="tab-content hidden flex flex-col gap-6" id="content-pajak">
+<div class="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant shadow-sm flex flex-col gap-6">
+<div class="border-b border-outline-variant pb-4">
+<h4 class="text-headline-sm font-headline-sm text-on-surface">Pengaturan Pajak &amp; Biaya Layanan</h4>
+<p class="text-body-sm text-on-surface-variant">Konfigurasi persentase PPN dan Service Charge yang otomatis dihitung pada subtotal pesanan.</p>
+</div>
+<!-- PPN Toggle -->
+<div class="flex items-center justify-between p-4 bg-surface rounded-xl border border-outline-variant">
+<div class="flex flex-col gap-1">
+<span class="text-label-lg font-semibold text-on-surface">Pajak Pertambahan Nilai (PPN)</span>
+<span class="text-body-sm text-on-surface-variant">Aktifkan tarif PPN standar pemerintah pada setiap transaksi penjualan.</span>
+</div>
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-2">
+<input class="w-16 px-2 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-center text-body-md font-bold" oninput="triggerUnsaved()" type="number" value="11"/>
+<span class="text-body-md font-bold text-on-surface">%</span>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" onchange="triggerUnsaved()" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-outline after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+</label>
+</div>
+</div>
+<!-- Service Charge Toggle -->
+<div class="flex items-center justify-between p-4 bg-surface rounded-xl border border-outline-variant">
+<div class="flex flex-col gap-1">
+<span class="text-label-lg font-semibold text-on-surface">Biaya Layanan (Service Charge)</span>
+<span class="text-body-sm text-on-surface-variant">Biaya tambahan operasional layanan restoran atau dine-in.</span>
+</div>
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-2">
+<input class="w-16 px-2 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-center text-body-md font-bold" oninput="triggerUnsaved()" type="number" value="5"/>
+<span class="text-body-md font-bold text-on-surface">%</span>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" onchange="triggerUnsaved()" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-outline after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+</label>
+</div>
+</div>
+<!-- Kalkulasi Pajak -->
+<div class="flex flex-col gap-2">
+<label class="text-label-md font-semibold text-on-surface">Metode Perhitungan Pajak</label>
+<select class="px-4 py-2.5 bg-surface border border-outline-variant rounded-xl text-body-md" onchange="triggerUnsaved()">
+<option>Pajak dihitung sebelum Service Charge (Subtotal + Service + PPN)</option>
+<option>Pajak dihitung terpisah (Subtotal + PPN + Service)</option>
+</select>
+</div>
+<div class="flex justify-end pt-4">
+<button class="px-6 py-2.5 bg-primary text-on-primary rounded-xl text-label-lg font-bold shadow hover:bg-primary-container" onclick="saveChanges()">Simpan Perubahan</button>
+</div>
+</div>
+</div>
+<!-- 3. STRUK & NOTA TAB -->
+<div class="tab-content hidden flex flex-col gap-6" id="content-struk">
+<div class="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant shadow-sm flex flex-col gap-6">
+<div class="border-b border-outline-variant pb-4">
+<h4 class="text-headline-sm font-headline-sm text-on-surface">Pengaturan Struk &amp; Nota Pesanan</h4>
+<p class="text-body-sm text-on-surface-variant">Sesuaikan teks header, footer, dan informasi tambahan pada struk cetak thermal.</p>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<div class="flex flex-col gap-4">
+<div class="flex flex-col gap-2">
+<label class="text-label-md font-semibold text-on-surface">Pesan Header Struk (Atas)</label>
+<input class="px-4 py-2.5 bg-surface border border-outline-variant rounded-xl text-body-md" oninput="triggerUnsaved()" type="text" value="Selamat Datang di DevOz Resto"/>
+</div>
+<div class="flex flex-col gap-2">
+<label class="text-label-md font-semibold text-on-surface">Pesan Footer Struk (Bawah)</label>
+<textarea class="px-4 py-2.5 bg-surface border border-outline-variant rounded-xl text-body-md" oninput="triggerUnsaved()" rows="3">Terima kasih atas kunjungan Anda! Silakan datang kembali. Instagram: @devoz.resto</textarea>
+</div>
+<div class="flex items-center justify-between p-3 bg-surface rounded-xl border border-outline-variant">
+<span class="text-label-md text-on-surface">Cetak Logo pada Struk Thermal</span>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" onchange="triggerUnsaved()" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-outline after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+</label>
+</div>
+<div class="flex items-center justify-between p-3 bg-surface rounded-xl border border-outline-variant">
+<span class="text-label-md text-on-surface">Tampilkan Nama Kasir &amp; Meja</span>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" onchange="triggerUnsaved()" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-outline after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+</label>
+</div>
+</div>
+<!-- Preview Struk -->
+<div class="bg-surface p-6 rounded-xl border border-outline-variant flex flex-col items-center justify-center">
+<div class="w-72 bg-white text-black p-6 rounded shadow-md font-mono text-[12px] leading-relaxed flex flex-col gap-3">
+<div class="text-center font-bold border-b pb-2">
+<p class="text-sm">DEVOZ RESTO &amp; CAFE</p>
+<p class="text-[10px] text-gray-600">Jl. Jendral Sudirman No. 52-53</p>
+</div>
+<div class="text-[10px] text-gray-600 flex justify-between">
+<span>Kasir: Rina</span>
+<span>12 Okt 2025, 14:32</span>
+</div>
+<div class="border-b pb-2">
+<div class="flex justify-between"><span>1x Wagyu Steak</span><span>Rp 150.000</span></div>
+<div class="flex justify-between"><span>2x Ice Lemon Tea</span><span>Rp 50.000</span></div>
+</div>
+<div class="flex justify-between font-bold">
+<span>TOTAL</span>
+<span>Rp 200.000</span>
+</div>
+<div class="text-center text-[10px] text-gray-600 pt-3 border-t">
+<p>Terima kasih atas kunjungan Anda!</p>
+</div>
+</div>
+<span class="text-body-sm text-on-surface-variant mt-4">Pratinjau Struk Thermal 80mm</span>
+</div>
+</div>
+<div class="flex justify-end pt-4">
+<button class="px-6 py-2.5 bg-primary text-on-primary rounded-xl text-label-lg font-bold shadow hover:bg-primary-container" onclick="saveChanges()">Simpan Perubahan</button>
+</div>
+</div>
+</div>
+<!-- 4. METODE PEMBAYARAN TAB -->
+<div class="tab-content hidden flex flex-col gap-6" id="content-pembayaran">
+<div class="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant shadow-sm flex flex-col gap-6">
+<div class="border-b border-outline-variant pb-4">
+<h4 class="text-headline-sm font-headline-sm text-on-surface">Metode Pembayaran Kasir</h4>
+<p class="text-body-sm text-on-surface-variant">Pilih metode pembayaran yang tersedia dan aktif di aplikasi POS.</p>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<!-- Payment Item 1 -->
+<div class="flex items-center justify-between p-4 bg-surface rounded-xl border border-outline-variant">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-primary-fixed flex items-center justify-center text-primary">
+<span class="material-symbols-outlined">qr_code_2</span>
+</div>
+<div>
+<p class="text-label-lg font-semibold text-on-surface">QRIS (All Payment)</p>
+<p class="text-body-sm text-on-surface-variant">GoPay, OVO, Dana, BCA, ShopeePay</p>
+</div>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" onchange="triggerUnsaved()" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-outline after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+</label>
+</div>
+<!-- Payment Item 2 -->
+<div class="flex items-center justify-between p-4 bg-surface rounded-xl border border-outline-variant">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-primary-fixed flex items-center justify-center text-primary">
+<span class="material-symbols-outlined">payments</span>
+</div>
+<div>
+<p class="text-label-lg font-semibold text-on-surface">Tunai (Cash)</p>
+<p class="text-body-sm text-on-surface-variant">Pembayaran fisik laci kasir</p>
+</div>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" onchange="triggerUnsaved()" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-outline after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+</label>
+</div>
+<!-- Payment Item 3 -->
+<div class="flex items-center justify-between p-4 bg-surface rounded-xl border border-outline-variant">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-primary-fixed flex items-center justify-center text-primary">
+<span class="material-symbols-outlined">account_balance</span>
+</div>
+<div>
+<p class="text-label-lg font-semibold text-on-surface">Transfer Bank BCA</p>
+<p class="text-body-sm text-on-surface-variant">Rek. 5421983821 a.n PT DevOz</p>
+</div>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" onchange="triggerUnsaved()" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-outline after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+</label>
+</div>
+<!-- Payment Item 4 -->
+<div class="flex items-center justify-between p-4 bg-surface rounded-xl border border-outline-variant">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-primary-fixed flex items-center justify-center text-primary">
+<span class="material-symbols-outlined">credit_card</span>
+</div>
+<div>
+<p class="text-label-lg font-semibold text-on-surface">EDC Machine (Debit/Credit)</p>
+<p class="text-body-sm text-on-surface-variant">BCA, Mandiri, BRI, BNI</p>
+</div>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input class="sr-only peer" onchange="triggerUnsaved()" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-outline after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+</label>
+</div>
+</div>
+<div class="flex justify-end pt-4">
+<button class="px-6 py-2.5 bg-primary text-on-primary rounded-xl text-label-lg font-bold shadow hover:bg-primary-container" onclick="saveChanges()">Simpan Perubahan</button>
+</div>
+</div>
+</div>
+<!-- 5. PERANGKAT POS TAB -->
+<div class="tab-content hidden flex flex-col gap-6" id="content-perangkat">
+<div class="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant shadow-sm flex flex-col gap-6">
+<div class="flex items-center justify-between border-b border-outline-variant pb-4">
+<div>
+<h4 class="text-headline-sm font-headline-sm text-on-surface">Perangkat &amp; Printer Terhubung</h4>
+<p class="text-body-sm text-on-surface-variant">Daftar tablet kasir, printer thermal bluetooth, dan status sinkronisasi cloud.</p>
+</div>
+<button class="px-4 py-2 bg-primary text-on-primary rounded-xl text-label-md flex items-center gap-2 hover:bg-primary-container">
+<span class="material-symbols-outlined text-sm">add</span>
+                Hubungkan Perangkat Baru
+              </button>
+</div>
+<div class="flex flex-col gap-4">
+<!-- Device 1 -->
+<div class="flex items-center justify-between p-4 bg-surface rounded-xl border border-outline-variant">
+<div class="flex items-center gap-4">
+<div class="w-12 h-12 rounded-xl bg-primary-fixed flex items-center justify-center text-primary">
+<span class="material-symbols-outlined">tablet_mac</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="text-label-lg font-bold text-on-surface">iPad Pro Kasir 1</span>
+<span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-label-sm rounded">Aktif / Online</span>
+</div>
+<span class="text-body-sm text-on-surface-variant">Terakhir sinkron: Barusan (Sinkronisasi otomatis aktif)</span>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<button class="px-3 py-1.5 bg-surface-container text-on-surface rounded-lg text-label-md hover:bg-surface-container-highest">Kelola</button>
+<button class="px-3 py-1.5 bg-error-container text-on-error-container rounded-lg text-label-md">Putuskan</button>
+</div>
+</div>
+<!-- Device 2 -->
+<div class="flex items-center justify-between p-4 bg-surface rounded-xl border border-outline-variant">
+<div class="flex items-center gap-4">
+<div class="w-12 h-12 rounded-xl bg-primary-fixed flex items-center justify-center text-primary">
+<span class="material-symbols-outlined">print</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="text-label-lg font-bold text-on-surface">Printer Thermal Epson TM-T82</span>
+<span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-label-sm rounded">Bluetooth Connected</span>
+</div>
+<span class="text-body-sm text-on-surface-variant">Dapur Utama &amp; Kasir Depan</span>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<button class="px-3 py-1.5 bg-surface-container text-on-surface rounded-lg text-label-md hover:bg-surface-container-highest">Test Print</button>
+<button class="px-3 py-1.5 bg-error-container text-on-error-container rounded-lg text-label-md">Putuskan</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- 6. LANGGANAN TAB -->
+<div class="tab-content hidden flex flex-col gap-6" id="content-langganan">
+<div class="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant shadow-sm flex flex-col gap-6">
+<div class="border-b border-outline-variant pb-4">
+<h4 class="text-headline-sm font-headline-sm text-on-surface">Status Langganan &amp; Paket</h4>
+<p class="text-body-sm text-on-surface-variant">Detail paket aktif saat ini dan opsi upgrade fitur enterprise pos.</p>
+</div>
+<div class="p-6 bg-gradient-to-r from-primary-container to-primary text-on-primary rounded-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-6 shadow">
+<div class="flex flex-col gap-2">
+<span class="px-3 py-1 bg-white/20 rounded-full text-label-sm w-fit font-bold">STATUS: AKTIF</span>
+<h3 class="text-headline-lg font-extrabold">Enterprise Pro Plan</h3>
+<p class="text-body-md text-on-primary-container">Multi-outlet sync, inventory manajemen lengkap, laporan analitik AI, dan prioritas dukungan 24/7.</p>
+<p class="text-body-sm text-on-primary-container">Berlaku sampai: <strong class="text-white">31 Desember 2025</strong></p>
+</div>
+<button class="px-6 py-3 bg-white text-primary rounded-xl text-label-lg font-bold hover:bg-surface-container-lowest shadow-lg whitespace-nowrap">
+                Perpanjang Langganan
+              </button>
+</div>
+<!-- Upgrade Features List -->
+<div class="flex flex-col gap-4 pt-4">
+<h5 class="text-label-lg font-bold text-on-surface">Fitur Aktif dalam Paket Anda</h5>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+<div class="p-4 bg-surface rounded-xl border border-outline-variant flex flex-col gap-2">
+<span class="material-symbols-outlined text-primary">all_inclusive</span>
+<p class="text-label-lg font-semibold text-on-surface">Tanpa Batas Transaksi</p>
+<p class="text-body-sm text-on-surface-variant">Catat jutaan item dan struk tanpa biaya tambahan.</p>
+</div>
+<div class="p-4 bg-surface rounded-xl border border-outline-variant flex flex-col gap-2">
+<span class="material-symbols-outlined text-primary">cloud_sync</span>
+<p class="text-label-lg font-semibold text-on-surface">Real-Time Cloud Sync</p>
+<p class="text-body-sm text-on-surface-variant">Sinkronisasi data otomatis antar kasir &amp; owner dashboard.</p>
+</div>
+<div class="p-4 bg-surface rounded-xl border border-outline-variant flex flex-col gap-2">
+<span class="material-symbols-outlined text-primary">support_agent</span>
+<p class="text-label-lg font-semibold text-on-surface">Dedicated Support 24/7</p>
+<p class="text-body-sm text-on-surface-variant">Bantuan teknis prioritas via WhatsApp &amp; telepon langsung.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+<!-- Script for Tab Switching & Toast Interactions -->
+<script>
+    function switchTab(tabId) {
+      // Hide all content
+      const contents = document.querySelectorAll('.tab-content');
+      contents.forEach(el => el.classList.add('hidden'));
+
+      // Remove active state from all buttons
+      const buttons = document.querySelectorAll('.tab-btn');
+      buttons.forEach(el => {
+        el.classList.remove('font-bold', 'text-primary', 'border-b-2', 'border-primary');
+        el.classList.add('font-medium', 'text-on-surface-variant');
+      });
+
+      // Show selected content
+      document.getElementById('content-' + tabId).classList.remove('hidden');
+
+      // Set active button
+      const activeBtn = document.getElementById('tab-' + tabId);
+      activeBtn.classList.add('font-bold', 'text-primary', 'border-b-2', 'border-primary');
+      activeBtn.classList.remove('font-medium', 'text-on-surface-variant');
+    }
+
+    function triggerUnsaved() {
+      const banner = document.getElementById('unsaved-banner');
+      banner.classList.remove('hidden');
+      banner.classList.add('flex');
+    }
+
+    function saveChanges() {
+      const banner = document.getElementById('unsaved-banner');
+      banner.classList.add('hidden');
+      banner.classList.remove('flex');
+
+      const toast = document.getElementById('success-toast');
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+
+      setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 4000);
+    }
+
+    function resetForm() {
+      const banner = document.getElementById('unsaved-banner');
+      banner.classList.add('hidden');
+      banner.classList.remove('flex');
+    }
+  </script>
+</body></html>

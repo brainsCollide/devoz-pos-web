@@ -1,0 +1,119 @@
+import { tx, type Q } from './db.ts';
+import { need, HttpError } from './error.ts';
+import type { Session } from './auth.ts';
+
+export type Op = { id: string; type: string; data: any };
+
+async function addItems(q: Q, t: string, orderId: string, items: any[]) {
+  need(Array.isArray(items) && items.length, 'items kosong');
+  for (const i of items) {
+    const mods: any[] = i.modifiers ?? [];
+    // price item = harga dasar + tambahan, sesuai harga saat transaksi
+    const unit = mods.reduce((a, m) => a + m.price, i.price);
+    await q('insert into order_items(tenant_id,id,order_id,product_id,name,price,qty,note) values($1,$2,$3,$4,$5,$6,$7,$8)',
+      [t, i.id, orderId, i.productId, i.name, unit, i.qty, i.note ?? '']);
+    for (const m of mods) {
+      await q('insert into order_item_modifiers values($1,$2,$3,$4,$5)', [t, i.id, m.modifierId, m.name, m.price]);
+      await q(`insert into stock_movements(tenant_id,ingredient_id,qty,reason,order_item_id)
+        select tenant_id, ingredient_id, -(qty * $3::int), 'sale', $4::uuid from modifier_recipes where tenant_id=$1 and modifier_id=$2`,
+        [t, m.modifierId, i.qty, i.id]);
+    }
+    // stok dipotong saat order masuk
+    await q(`insert into stock_movements(tenant_id,ingredient_id,qty,reason,order_item_id)
+      select tenant_id, ingredient_id, -(qty * $3::int), 'sale', $4::uuid from recipes where tenant_id=$1 and product_id=$2`,
+      [t, i.productId, i.qty, i.id]);
+  }
+}
+
+// total selalu dihitung server, dari harga dan tarif yang tersimpan saat transaksi
+async function recalc(q: Q, orderId: string) {
+  const [o] = await q('select * from orders where id=$1', [orderId]);
+  const [s] = await q('select coalesce(sum(price*qty),0)::float8 as sub from order_items where order_id=$1 and voided_by is null', [orderId]);
+  const base = Math.max(0, s.sub - o.discount);
+  const service = Math.round(base * o.service_bp / 10000);
+  const tax = o.tax_inclusive ? 0 : Math.round((base + service) * o.tax_bp / 10000);
+  const total = Math.round((base + service + tax) / o.round_to) * o.round_to;
+  const [p] = await q('select coalesce(sum(amount),0)::float8 as paid from payments where order_id=$1', [orderId]);
+  const [n] = await q('select count(*)::int as n from order_items where order_id=$1 and voided_by is null', [orderId]);
+  const status = n.n === 0 && p.paid === 0 ? 'void' : p.paid >= total ? 'paid' : 'open';
+  await q('update orders set total=$2, status=$3 where id=$1', [orderId, total, status]);
+}
+
+async function ownOrder(q: Q, id: string, outlet: string) {
+  const [o] = await q('select id,status from orders where id=$1 and outlet_id=$2 for update', [id, outlet]);
+  need(o, 'order tidak ditemukan', 404);
+  return o;
+}
+
+async function apply(q: Q, s: Session, { type, data: d }: Op) {
+  const t = s.t, outlet = s.o!;
+  switch (type) {
+    case 'shift.open':
+      await q('insert into shifts(tenant_id,id,outlet_id,opened_by,opening_cash,opened_at) values($1,$2,$3,$4,$5,$6)',
+        [t, d.id, outlet, d.employeeId, d.openingCash, d.at]);
+      return;
+    case 'shift.close': { // tutup buta: tidak mengembalikan selisih
+      need(Number.isInteger(d.countedCash) && d.countedCash >= 0, 'countedCash tidak valid');
+      const r = await q('update shifts set counted_cash=$3, closed_at=$4 where id=$1 and outlet_id=$2 and closed_at is null returning id',
+        [d.id, outlet, d.countedCash, d.at]);
+      need(r.length, 'shift tidak ditemukan atau sudah ditutup', 409);
+      return;
+    }
+    case 'order.create':
+      await q(`insert into orders(tenant_id,id,outlet_id,table_id,employee_id,receipt_no,service_bp,tax_bp,tax_inclusive,round_to,discount,created_at)
+        values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        [t, d.id, outlet, d.tableId ?? null, d.employeeId, d.receiptNo, d.serviceBp, d.taxBp, d.taxInclusive, d.roundTo, d.discount ?? 0, d.at]);
+      await addItems(q, t, d.id, d.items);
+      return recalc(q, d.id);
+    case 'order.add_items': {
+      const o = await ownOrder(q, d.orderId, outlet);
+      need(o.status === 'open', 'order sudah selesai', 409);
+      await addItems(q, t, d.orderId, d.items);
+      return recalc(q, d.orderId);
+    }
+    case 'payment.add': {
+      await ownOrder(q, d.orderId, outlet);
+      // uang sudah diterima di kasir, jadi selalu dicatat
+      await q('insert into payments(tenant_id,id,order_id,shift_id,method,amount,paid_at) values($1,$2,$3,$4,$5,$6,$7)',
+        [t, d.id, d.orderId, d.shiftId ?? null, d.method, d.amount, d.at]);
+      return recalc(q, d.orderId);
+    }
+    case 'item.void': {
+      const o = await ownOrder(q, d.orderId, outlet);
+      need(o.status === 'open', 'order sudah selesai', 409);
+      need(d.reason, 'alasan wajib diisi');
+      const [boss] = await q("select id from employees where id=$1 and role='owner' and active", [d.approvedBy]);
+      need(boss, 'butuh persetujuan owner', 403);
+      const r = await q('update order_items set voided_by=$3, void_reason=$4 where id=$1 and order_id=$2 and voided_by is null returning id',
+        [d.itemId, d.orderId, d.approvedBy, d.reason]);
+      need(r.length, 'item tidak ditemukan atau sudah batal', 409);
+      if (d.stock === 'return') await q(`insert into stock_movements(tenant_id,ingredient_id,qty,reason,order_item_id)
+        select tenant_id,ingredient_id,-qty,'void_return',order_item_id from stock_movements where order_item_id=$1 and reason='sale'`, [d.itemId]);
+      return recalc(q, d.orderId);
+    }
+    default: throw new HttpError(400, 'jenis operasi tidak dikenal');
+  }
+}
+
+/** Satu operasi = satu transaksi. op.id yang sama tidak pernah diterapkan dua kali. */
+export async function push(s: Session, ops: Op[]) {
+  need(Array.isArray(ops) && ops.length <= 100, 'ops maksimal 100');
+  const results = [];
+  for (const op of ops) {
+    try {
+      const status = await tx(s.t, async (q) => {
+        const fresh = await q('insert into sync_ops(tenant_id,op_id) values($1,$2) on conflict do nothing returning op_id', [s.t, op.id]);
+        if (!fresh.length) return 'duplicate';
+        await apply(q, s, op);
+        return 'applied';
+      });
+      results.push({ id: op.id, ok: true, status });
+    } catch (e: any) {
+      // gagal = rollback, op.id tidak tercatat, jadi boleh dikirim ulang
+      const known = e instanceof HttpError || /^(22|23)/.test(e?.code ?? '');
+      if (!known) console.error(e);
+      results.push({ id: op.id, ok: false, error: e instanceof HttpError ? e.message : known ? 'data tidak valid atau bentrok' : 'kesalahan server', retry: !known });
+    }
+  }
+  return { results };
+}
