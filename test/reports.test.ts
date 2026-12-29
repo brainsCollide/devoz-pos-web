@@ -115,9 +115,30 @@ test('laporan harian dan rekap shift: total server, metode, selisih kas, isolasi
     shifts: 2, open: 1, total_sales: 96200, cash_sales: 25000, non_cash_sales: 71200, difference: -1000,
   });
 
+  // transaksi terbaru: hanya order lunas, urut pembayaran terakhir, split bill terbaca
+  const recent = (await call('GET', 'orders/recent', owner)).body;
+  assert.deepEqual(recent.map((r: any) => r.receipt_no), ['K1-4', 'K1-2', 'K1-1']);
+  assert.deepEqual(recent[0], {
+    id: order4, receipt_no: 'K1-4', paid_at: '2026-12-28T03:00:00.000Z',
+    cashier_name: 'Sari', item_count: 1, total: 15000, methods: ['qris'],
+  });
+  assert.deepEqual(
+    recent.slice(1).map((r: any) => [r.receipt_no, r.item_count, r.total, r.methods]),
+    [['K1-2', 3, 45000, ['transfer']], ['K1-1', 2, 46200, ['qris', 'cash']]],
+  );
+  assert.equal((await call('GET', 'orders/recent?limit=1', owner)).body.length, 1);
+  assert.equal((await call('GET', `orders/recent?outlet_id=${outlet.id}`, owner)).body.length, 3);
+  assert.deepEqual((await call('GET', `orders/recent?outlet_id=${id()}`, owner)).body, []);
+  assert.equal((await call('GET', 'orders/recent?limit=0', owner)).status, 400);
+  assert.equal((await call('GET', 'orders/recent?limit=21', owner)).status, 400);
+  assert.equal((await call('GET', 'orders/recent?limit=banyak', owner)).status, 400);
+  assert.equal((await call('GET', `orders/recent?outlet_id=bukan-uuid`, owner)).status, 400);
+
   // perangkat dan tenant lain tidak bisa membuka laporan
   assert.equal((await call('GET', 'reports/daily?date=2026-12-27', device)).status, 403);
   assert.equal((await call('GET', 'reports/shifts?from=2026-12-27&to=2026-12-27', device)).status, 403);
+  assert.equal((await call('GET', 'orders/recent', device)).status, 403);
+  assert.deepEqual((await call('GET', 'orders/recent', other)).body, []);
   const otherDaily = (await call('GET', 'reports/daily?date=2026-12-27', other)).body;
   assert.equal(otherDaily.summary.total, 0);
   assert.deepEqual(otherDaily.methods, []);

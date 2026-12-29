@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { Icon, PageHeader } from '../../../components/ui';
 import DailyReportView from './daily-report';
 import ShiftReportView from './shift-report';
-import { downloadCsv } from './csv';
+import { downloadCsv } from '../../../lib/csv';
 import type { DailyReport, ShiftReport } from './data';
 
 export type ReportTab = 'harian' | 'shift';

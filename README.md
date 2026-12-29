@@ -16,6 +16,8 @@
   · reports/shifts?from=YYYY-MM-DD&to=YYYY-MM-DD[&outlet_id=] → {from, to, shifts, totals}
   Hanya owner (token perangkat 403). Penjualan harian = order lunas menurut pembayaran terakhir (WIB);
   selisih kas shift = kas fisik − (modal awal + penerimaan tunai), null selama shift masih berjalan.
+- GET orders/recent?limit=5[&outlet_id=] → transaksi lunas terbaru (maks. limit 20), urut pembayaran terakhir.
+  Hanya owner (token perangkat 403).
 - Khusus perangkat: GET sync/pull · POST sync/push {ops:[{id,type,data}]}
 
 Jenis op: shift.open, shift.close, order.create, order.add_items, payment.add, item.void.
@@ -33,13 +35,15 @@ Sudah tersambung ke API:
 - Pengaturan Outlet: nama outlet, pajak & service charge, pembulatan, footer struk, serta perangkat POS (token perangkat hanya tampil sekali saat dibuat; `PUT /outlets/:id`, `GET/POST/DELETE /devices`).
 - Produk & Kategori: tambah/ubah/nonaktifkan produk dan kategori, filter kategori, pencarian, paginasi.
 - Laporan: penjualan harian & rekap shift dengan filter tanggal/outlet, plus export CSV di browser.
+- Ringkasan: total penjualan, transaksi, rata-rata struk, item terjual (hari ini vs kemarin), tren per jam,
+  stok bahan menipis, transaksi lunas terbaru, plus export CSV ringkasan.
 
 Cara kerjanya: halaman server memanggil `ownerApi()` di `lib/server-api.ts` memakai token sesi owner dari cookie httpOnly;
 perubahan data lewat server action (`actions.ts` di folder halaman) yang memvalidasi input lalu memanggil API yang sama, sehingga aturan RLS tetap berlaku.
-Halaman Ringkasan, Inventori Bahan, Meja & Area, dan Karyawan masih memakai data contoh.
+Halaman Inventori Bahan, Meja & Area, dan Karyawan masih memakai data contoh.
 
 ## Belum ada
-Tampilan persis Stitch, sambungan API untuk Ringkasan/Inventori/Meja/Karyawan, halaman daftar owner di dashboard (pendaftaran saat ini lewat `/register`),
+Tampilan persis Stitch, sambungan API untuk Inventori/Meja/Karyawan, halaman daftar owner di dashboard (pendaftaran saat ini lewat `/register`),
 varian/tambahan, refund, kas masuk/keluar, upload gambar, pengaturan metode pembayaran dan langganan,
 reset password, dark mode.
 
