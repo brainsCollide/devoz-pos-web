@@ -28,6 +28,9 @@ async function crud(q: Q, s: Session, method: string, name: string, id: string |
     need(rows.length, 'tidak ditemukan', 404);
     return { ok: true };
   }
+  if (name === 'ingredients' && body.min_qty !== undefined) {
+    need(Number.isInteger(body.min_qty) && body.min_qty >= 0 && body.min_qty <= 1_000_000_000, 'min_qty harus bilangan bulat ≥ 0');
+  }
   if (name === 'employees' && body.pin !== undefined) {
     need(/^\d{4,6}$/.test(body.pin), 'PIN 4-6 angka');
     body.pin_hash = hash(body.pin);
@@ -134,8 +137,12 @@ async function route(method: string, path: string[], s: Session | null, body: an
       return { ok: true };
     }
     if (a === 'ingredients' && sub === 'adjust' && method === 'POST') {
-      need(Number.isInteger(body.qty) && body.qty !== 0 && body.reason, 'qty dan reason wajib');
-      await q('insert into stock_movements(tenant_id,ingredient_id,qty,reason) values($1,$2,$3,$4)', [s.t, id, body.qty, body.reason]);
+      const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+      need(
+        Number.isInteger(body.qty) && body.qty !== 0 && Math.abs(body.qty) <= 1_000_000_000 && reason && reason.length <= 200,
+        'qty (bilangan bulat ≠ 0) dan reason (maks. 200 karakter) wajib',
+      );
+      await q('insert into stock_movements(tenant_id,ingredient_id,qty,reason) values($1,$2,$3,$4)', [s.t, id, body.qty, reason]);
       return { ok: true };
     }
     if (a === 'orders' && method === 'GET' && id === 'recent') {

@@ -35,6 +35,9 @@ Sudah tersambung ke API:
 - Pengaturan Outlet: nama outlet, pajak & service charge, pembulatan, footer struk, serta perangkat POS (token perangkat hanya tampil sekali saat dibuat; `PUT /outlets/:id`, `GET/POST/DELETE /devices`).
 - Produk & Kategori: tambah/ubah/nonaktifkan produk dan kategori, filter kategori, pencarian, paginasi.
 - Laporan: penjualan harian & rekap shift dengan filter tanggal/outlet, plus export CSV di browser.
+- Inventori Bahan: tambah/ubah/nonaktifkan bahan, filter status (menipis, habis, aman, nonaktif), pencarian,
+  paginasi, penyesuaian stok masuk/keluar dengan alasan wajib (`POST /ingredients/:id/adjust`), dan export CSV.
+  Stok dihitung dari jumlah `stock_movements` per bahan; status menipis bila stok ≤ `min_qty`.
 - Ringkasan: total penjualan, transaksi, rata-rata struk, item terjual (hari ini vs kemarin), tren per jam,
   stok bahan menipis, transaksi lunas terbaru, plus export CSV ringkasan.
 
@@ -43,7 +46,7 @@ perubahan data lewat server action (`actions.ts` di folder halaman) yang memvali
 Halaman Inventori Bahan, Meja & Area, dan Karyawan masih memakai data contoh.
 
 ## Belum ada
-Tampilan persis Stitch, sambungan API untuk Inventori/Meja/Karyawan, halaman daftar owner di dashboard (pendaftaran saat ini lewat `/register`),
+Tampilan persis Stitch, sambungan API untuk Meja & Area/Karyawan, halaman daftar owner di dashboard (pendaftaran saat ini lewat `/register`),
 varian/tambahan, refund, kas masuk/keluar, upload gambar, pengaturan metode pembayaran dan langganan,
 reset password, dark mode.
 
