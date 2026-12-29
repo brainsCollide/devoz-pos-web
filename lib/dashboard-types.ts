@@ -82,6 +82,21 @@ export type EmployeeInput = {
   pin?: string;
 };
 
+export type DiningTable = {
+  id: string;
+  outlet_id: string;
+  area: string;
+  name: string;
+  active: boolean;
+};
+
+export type DiningTableInput = {
+  id?: string;
+  name: string;
+  area: string;
+  outletId: string;
+};
+
 export type DeviceToken = { id: string; token: string };
 
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };

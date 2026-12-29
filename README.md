@@ -44,13 +44,16 @@ Sudah tersambung ke API:
   PIN 4–6 angka wajib saat menambah karyawan dan opsional saat mengubah (dikosongkan = PIN lama tetap); API menyimpan hash
   dan tidak pernah mengembalikan `pin_hash` (`GET/POST/PUT/DELETE /employees`). Owner aktif terakhir tidak bisa dinonaktifkan
   atau diturunkan perannya karena void butuh persetujuan owner.
+- Meja & Area: tambah/ubah/nonaktifkan meja per outlet, filter per area, pencarian, paginasi, dan ganti nama area
+  untuk semua meja di area tersebut. Nama meja wajib (maks. 120 karakter), nama area opsional (maks. 60 karakter),
+  outlet harus milik tenant sendiri; API tidak mengembalikan `tenant_id` (`GET/POST/PUT/DELETE /tables`).
+  Status terisi/kosong meja mengikuti transaksi di aplikasi kasir, bukan field di endpoint ini.
 
 Cara kerjanya: halaman server memanggil `ownerApi()` di `lib/server-api.ts` memakai token sesi owner dari cookie httpOnly;
 perubahan data lewat server action (`actions.ts` di folder halaman) yang memvalidasi input lalu memanggil API yang sama, sehingga aturan RLS tetap berlaku.
-Halaman Meja & Area masih memakai data contoh.
 
 ## Belum ada
-Tampilan persis Stitch, sambungan API untuk Meja & Area, halaman daftar owner di dashboard (pendaftaran saat ini lewat `/register`),
+Tampilan persis Stitch, halaman daftar owner di dashboard (pendaftaran saat ini lewat `/register`),
 varian/tambahan, refund, kas masuk/keluar, upload gambar, pengaturan metode pembayaran dan langganan,
 reset password, dark mode.
 
@@ -62,4 +65,4 @@ reset password, dark mode.
 
 ## UI
 Tailwind CSS 3 (`tailwind.config.ts`, `app/globals.css`). Sidebar dan header global ada di `components/` dan dipasang sekali di `app/layout.tsx`.
-Menu sidebar diatur di `lib/nav.ts`. Data halaman masih contoh. Folder `design/` hanya referensi.
+Menu sidebar diatur di `lib/nav.ts`. Folder `design/` hanya referensi.
