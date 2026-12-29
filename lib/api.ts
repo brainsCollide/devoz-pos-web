@@ -164,6 +164,7 @@ export async function handle(req: Request): Promise<Response> {
     return Response.json(await route(req.method, path, s, body, url));
   } catch (e: any) {
     if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status });
+    if (e?.code === '23505') return Response.json({ error: 'data bentrok dengan data yang sudah ada (mis. SKU sudah dipakai)' }, { status: 400 });
     if (/^(22|23)/.test(e?.code ?? '')) return Response.json({ error: 'data tidak valid atau bentrok' }, { status: 400 });
     console.error(e);
     return Response.json({ error: 'kesalahan server' }, { status: 500 });

@@ -18,7 +18,7 @@ function errorMessage(status: number, serverMessage?: string) {
   return REQUEST_FAILED;
 }
 
-export default function LoginForm({ next }: { next: string }) {
+export default function LoginForm({ next, expired = false }: { next: string; expired?: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -123,7 +123,14 @@ export default function LoginForm({ next }: { next: string }) {
             Gunakan email dan password akun owner untuk membuka dashboard.
           </p>
 
-          <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5">
+          {expired && (
+            <div role="status" className="mt-6 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800">
+              <Icon name="info" className="mt-px shrink-0 text-amber-600" />
+              <span>Sesi Anda sudah berakhir. Silakan masuk kembali.</span>
+            </div>
+          )}
+
+          <form onSubmit={onSubmit} noValidate className={`${expired ? 'mt-5' : 'mt-8'} space-y-5`}>
             <div>
               <label htmlFor="email" className="block text-xs font-semibold text-slate-700">Email</label>
               <input

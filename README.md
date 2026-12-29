@@ -28,12 +28,20 @@ Semua halaman dashboard ada di grup `app/(dashboard)/` dan dijaga oleh layout: t
 akan dialihkan ke `/login`. Login memakai `POST /api/v1/auth/login` lewat route handler `app/api/auth/login`;
 token disimpan di cookie `httpOnly` (`devoz_session`, 7 hari), dan `POST /api/auth/logout` menghapusnya.
 Membutuhkan `DATABASE_URL` dan `AUTH_SECRET` di environment.
-Halaman dashboard masih memakai data contoh; laporan sudah punya endpoint backend, tinggal disambungkan ke API.
+
+Sudah tersambung ke API:
+- Pengaturan Outlet: nama outlet, pajak & service charge, pembulatan, footer struk, serta perangkat POS (token perangkat hanya tampil sekali saat dibuat; `PUT /outlets/:id`, `GET/POST/DELETE /devices`).
+- Produk & Kategori: tambah/ubah/nonaktifkan produk dan kategori, filter kategori, pencarian, paginasi.
+- Laporan: penjualan harian & rekap shift dengan filter tanggal/outlet, plus export CSV di browser.
+
+Cara kerjanya: halaman server memanggil `ownerApi()` di `lib/server-api.ts` memakai token sesi owner dari cookie httpOnly;
+perubahan data lewat server action (`actions.ts` di folder halaman) yang memvalidasi input lalu memanggil API yang sama, sehingga aturan RLS tetap berlaku.
+Halaman Ringkasan, Inventori Bahan, Meja & Area, dan Karyawan masih memakai data contoh.
 
 ## Belum ada
-Tampilan persis Stitch, sambungan dashboard ke API, halaman daftar owner di dashboard, varian/tambahan,
-refund, kas masuk/keluar, upload gambar, pengaturan metode pembayaran dan langganan, export
-laporan, reset password, dark mode.
+Tampilan persis Stitch, sambungan API untuk Ringkasan/Inventori/Meja/Karyawan, halaman daftar owner di dashboard,
+varian/tambahan, refund, kas masuk/keluar, upload gambar, pengaturan metode pembayaran dan langganan,
+reset password, dark mode.
 
 ## Catatan keamanan
 - Koneksi `DATABASE_URL` milik pemilik database, tetapi tiap transaksi aplikasi menjalankan `set local role pos_app`

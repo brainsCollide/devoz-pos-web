@@ -1,0 +1,53 @@
+// Bentuk data dari endpoint /api/v1 yang dipakai halaman dashboard.
+export type Outlet = {
+  id: string;
+  name: string;
+  service_bp: number;
+  tax_bp: number;
+  tax_inclusive: boolean;
+  round_to: number;
+  receipt_footer: string;
+};
+
+export type Device = {
+  id: string;
+  name: string;
+  outlet_id: string;
+  active: boolean;
+};
+
+export type Category = { id: string; name: string; active: boolean };
+
+export type Product = {
+  id: string;
+  category_id: string | null;
+  name: string;
+  sku: string | null;
+  price: number;
+  image_url: string | null;
+  active: boolean;
+};
+
+export type OutletInput = {
+  outletId: string;
+  name: string;
+  servicePct: number;
+  taxPct: number;
+  taxInclusive: boolean;
+  roundTo: number;
+  receiptFooter: string;
+};
+
+export type ProductInput = {
+  id?: string;
+  name: string;
+  sku: string;
+  categoryId: string | null;
+  price: number;
+};
+
+export type CategoryInput = { id?: string; name: string };
+
+export type DeviceToken = { id: string; token: string };
+
+export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
