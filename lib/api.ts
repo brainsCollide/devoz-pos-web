@@ -1,7 +1,7 @@
 import { tx, type Q } from './db.ts';
 import { sign, verify, hash, check, type Session } from './auth.ts';
 import { push } from './sync.ts';
-import { dailyReport, shiftReport, parseDate, parseOutlet } from './reports.ts';
+import { dailyReport, shiftReport, recentOrders, parseDate, parseOutlet, parseLimit } from './reports.ts';
 import { need, HttpError } from './error.ts';
 
 // kolom yang boleh ditulis per resource (mencegah tenant_id dll. ditimpa)
@@ -137,6 +137,12 @@ async function route(method: string, path: string[], s: Session | null, body: an
       need(Number.isInteger(body.qty) && body.qty !== 0 && body.reason, 'qty dan reason wajib');
       await q('insert into stock_movements(tenant_id,ingredient_id,qty,reason) values($1,$2,$3,$4)', [s.t, id, body.qty, body.reason]);
       return { ok: true };
+    }
+    if (a === 'orders' && method === 'GET' && id === 'recent') {
+      return recentOrders(q, {
+        outletId: parseOutlet(url.searchParams.get('outlet_id')),
+        limit: parseLimit(url.searchParams.get('limit'), 5, 20),
+      });
     }
     if (a === 'reports') {
       need(s.role === 'owner', 'laporan hanya untuk owner', 403);

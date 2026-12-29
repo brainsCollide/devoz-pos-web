@@ -18,6 +18,14 @@ export function parseOutlet(value: string | null): string | null {
   return value;
 }
 
+export function parseLimit(value: string | null, fallback: number, max: number): number {
+  if (value === null || value === '') return fallback;
+  need(/^\d+$/.test(value), 'limit tidak valid');
+  const n = Number(value);
+  need(n >= 1 && n <= max, `limit harus 1-${max}`);
+  return n;
+}
+
 export type OrderTotalsInput = {
   subtotal: number;
   discount: number;
@@ -124,6 +132,53 @@ export async function dailyReport(q: Q, { date, outletId }: { date: string; outl
   );
 
   return { date, summary, hours, methods, top_products: topProducts };
+}
+
+/**
+ * Transaksi lunas terbaru lintas tanggal (urut waktu pembayaran terakhir).
+ * Metode pembayaran diurutkan dari nominal terbesar supaya split bill tetap terbaca.
+ */
+export async function recentOrders(q: Q, { outletId, limit }: { outletId: string | null; limit: number }) {
+  const rows = await q(
+    `with paid as (
+       select o.tenant_id, o.id, o.receipt_no, max(p.paid_at) as paid_at
+       from orders o
+       join payments p on p.tenant_id = o.tenant_id and p.order_id = o.id
+       where o.status = 'paid' and ($1::uuid is null or o.outlet_id = $1::uuid)
+       group by o.tenant_id, o.id, o.receipt_no
+       order by paid_at desc, receipt_no desc
+       limit $2
+     )
+     select o.id, o.receipt_no, paid.paid_at, e.name as cashier_name,
+            coalesce(i.item_count, 0)::int as item_count, o.total,
+            coalesce((
+              select array_agg(m.method order by m.amount desc, m.method)
+              from (
+                select p2.method, sum(p2.amount) as amount
+                from payments p2
+                where p2.tenant_id = o.tenant_id and p2.order_id = o.id
+                group by p2.method
+              ) m
+            ), '{}') as methods
+     from paid
+     join orders o on o.tenant_id = paid.tenant_id and o.id = paid.id
+     join employees e on e.tenant_id = o.tenant_id and e.id = o.employee_id
+     left join (
+       select tenant_id, order_id, sum(qty)::int as item_count
+       from order_items where voided_by is null group by tenant_id, order_id
+     ) i on i.tenant_id = o.tenant_id and i.order_id = o.id
+     order by paid.paid_at desc, paid.receipt_no desc`,
+    [outletId, limit],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    receipt_no: r.receipt_no,
+    paid_at: r.paid_at,
+    cashier_name: r.cashier_name,
+    item_count: Number(r.item_count),
+    total: Number(r.total),
+    methods: r.methods as string[],
+  }));
 }
 
 /**
