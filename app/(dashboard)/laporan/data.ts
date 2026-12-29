@@ -1,6 +1,18 @@
 // Bentuk data mengikuti respons GET /api/v1/reports/daily dan /reports/shifts.
 export type PaymentMethod = 'cash' | 'qris' | 'transfer';
 
+export type DailyRefund = {
+  id: string;
+  order_id: string;
+  receipt_no: string;
+  amount: number;
+  method: PaymentMethod;
+  reason: string;
+  created_at: string;
+  employee_name: string;
+  approved_by_name: string;
+};
+
 export type DailyReport = {
   date: string;
   summary: {
@@ -17,6 +29,7 @@ export type DailyReport = {
   hours: { hour: number; transactions: number; amount: number }[];
   methods: { method: PaymentMethod; count: number; amount: number }[];
   top_products: { product_id: string; name: string; qty: number; amount: number }[];
+  refunds: DailyRefund[];
 };
 
 export type ShiftRow = {
@@ -31,6 +44,8 @@ export type ShiftRow = {
   cash_in: number;
   cash_out: number;
   non_cash_sales: number;
+  refund_total: number;
+  cash_refund: number;
   payment_count: number;
   transaction_count: number;
   expected_cash: number;
@@ -62,8 +77,75 @@ export type ShiftReport = {
     cash_in: number;
     cash_out: number;
     non_cash_sales: number;
+    refund_total: number;
+    cash_refund: number;
     difference: number;
   };
+};
+
+export type AdjustmentVoid = {
+  id: string;
+  order_id: string;
+  receipt_no: string;
+  outlet_name: string;
+  name: string;
+  qty: number;
+  price: number;
+  amount: number;
+  reason: string;
+  voided_at: string;
+  cashier_name: string;
+  voided_by_name: string;
+};
+
+export type AdjustmentDiscount = {
+  id: string;
+  receipt_no: string;
+  outlet_name: string;
+  discount: number;
+  total: number;
+  order_status: 'open' | 'paid' | 'void' | 'refunded';
+  created_at: string;
+  cashier_name: string;
+  approved_by_name: string | null;
+};
+
+export type AdjustmentRefund = {
+  id: string;
+  order_id: string;
+  receipt_no: string;
+  outlet_name: string;
+  amount: number;
+  method: PaymentMethod;
+  stock: 'return' | 'discard';
+  reason: string;
+  created_at: string;
+  shift_id: string | null;
+  employee_name: string;
+  approved_by_name: string;
+};
+
+export type AdjustmentsReport = {
+  from: string;
+  to: string;
+  voids: AdjustmentVoid[];
+  discounts: AdjustmentDiscount[];
+  refunds: AdjustmentRefund[];
+  totals: {
+    void_count: number;
+    void_amount: number;
+    discount_count: number;
+    discount_amount: number;
+    refund_count: number;
+    refund_amount: number;
+  };
+};
+
+export const ORDER_STATUS_LABEL: Record<AdjustmentDiscount['order_status'], string> = {
+  open: 'Berjalan',
+  paid: 'Lunas',
+  void: 'Batal',
+  refunded: 'Refund',
 };
 
 export const PAYMENT_METHOD_META: Record<PaymentMethod, { label: string; icon: string }> = {

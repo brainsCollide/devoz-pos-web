@@ -1,7 +1,8 @@
 import { tx, type Q } from './db.ts';
 import { sign, verify, hash, check, type Session } from './auth.ts';
 import { push } from './sync.ts';
-import { dailyReport, shiftReport, recentOrders, parseDate, parseOutlet, parseLimit } from './reports.ts';
+import { dailyReport, shiftReport, recentOrders, adjustmentsReport, parseDate, parseOutlet, parseLimit } from './reports.ts';
+import { loadSubscription } from './subscription.ts';
 import { need, HttpError } from './error.ts';
 import { EMPLOYEE_ROLES, isEmployeeRole } from './employees.ts';
 import { isUuid } from './validate.ts';
@@ -120,6 +121,12 @@ async function route(method: string, path: string[], s: Session | null, body: an
       modifierGroups: await q('select * from modifier_groups'),
       modifiers: await q('select * from modifiers'),
       productGroups: await q('select product_id,group_id from product_groups'),
+      ingredients: await q(`select i.id, i.name, i.unit, i.min_qty, i.active,
+        coalesce((select sum(m.qty) from stock_movements m where m.tenant_id = i.tenant_id and m.ingredient_id = i.id), 0)::float8 as stock
+        from ingredients i order by i.name`),
+      recipes: await q('select product_id, ingredient_id, qty from recipes'),
+      modifierRecipes: await q('select modifier_id, ingredient_id, qty from modifier_recipes'),
+      subscription: await loadSubscription(q, s.t),
     }));
     throw new HttpError(403, 'tidak diizinkan untuk perangkat');
   }
@@ -132,6 +139,10 @@ async function route(method: string, path: string[], s: Session | null, body: an
   }
 
   return tx(s.t, async (q) => {
+    if (a === 'subscription') {
+      need(method === 'GET', 'metode tidak didukung', 405);
+      return loadSubscription(q, s.t);
+    }
     if (a === 'outlets') {
       if (method === 'GET') return q('select * from outlets');
       need(method === 'PUT' && id, 'metode tidak didukung', 405);
@@ -188,6 +199,11 @@ async function route(method: string, path: string[], s: Session | null, body: an
       const outletId = parseOutlet(url.searchParams.get('outlet_id'));
       if (id === 'daily') return dailyReport(q, { date: parseDate(url.searchParams.get('date'), 'date'), outletId });
       if (id === 'shifts') return shiftReport(q, {
+        from: parseDate(url.searchParams.get('from'), 'from'),
+        to: parseDate(url.searchParams.get('to'), 'to'),
+        outletId,
+      });
+      if (id === 'adjustments') return adjustmentsReport(q, {
         from: parseDate(url.searchParams.get('from'), 'from'),
         to: parseDate(url.searchParams.get('to'), 'to'),
         outletId,

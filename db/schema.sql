@@ -1,4 +1,6 @@
-create table tenants(id uuid primary key default gen_random_uuid(), name text not null);
+create table tenants(id uuid primary key default gen_random_uuid(), name text not null,
+  plan text not null default 'kasir',
+  subscription_until timestamptz not null default (now() + interval '14 days'));
 create table users(id uuid primary key default gen_random_uuid(), tenant_id uuid not null references tenants, email text not null unique, password_hash text not null);
 create table outlets(tenant_id uuid not null references tenants, id uuid default gen_random_uuid(), name text not null,
   service_bp int not null default 0 check(service_bp between 0 and 10000), tax_bp int not null default 0 check(tax_bp between 0 and 1000),
@@ -30,21 +32,28 @@ create table orders(tenant_id uuid not null, id uuid not null, outlet_id uuid no
   order_type text not null default 'dine_in' constraint orders_order_type_check check(order_type in('dine_in','takeaway')),
   service_bp int not null, tax_bp int not null, tax_inclusive boolean not null, round_to int not null check(round_to>0), discount int not null default 0 check(discount>=0),
   discount_approved_by uuid,
-  total int not null default 0, status text not null default 'open' check(status in('open','paid','void')), created_at timestamptz not null,
+  total int not null default 0, status text not null default 'open' check(status in('open','paid','void','refunded')), created_at timestamptz not null,
   primary key(tenant_id,id), unique(tenant_id,outlet_id,receipt_no), foreign key(tenant_id,outlet_id) references outlets(tenant_id,id),
   foreign key(tenant_id,table_id) references dining_tables(tenant_id,id), foreign key(tenant_id,employee_id) references employees(tenant_id,id),
   constraint orders_discount_approved_by_fkey foreign key(tenant_id,discount_approved_by) references employees(tenant_id,id));
 create table order_items(tenant_id uuid not null, id uuid not null, order_id uuid not null, product_id uuid not null, name text not null, price int not null check(price>=0), qty int not null check(qty>0), note text not null default '',
-  voided_by uuid, void_reason text, primary key(tenant_id,id), foreign key(tenant_id,order_id) references orders(tenant_id,id), foreign key(tenant_id,product_id) references products(tenant_id,id), foreign key(tenant_id,voided_by) references employees(tenant_id,id));
+  voided_by uuid, void_reason text, voided_at timestamptz, primary key(tenant_id,id), foreign key(tenant_id,order_id) references orders(tenant_id,id), foreign key(tenant_id,product_id) references products(tenant_id,id), foreign key(tenant_id,voided_by) references employees(tenant_id,id));
 create table order_item_modifiers(tenant_id uuid not null, order_item_id uuid not null, modifier_id uuid not null, name text not null, price int not null check(price>=0), primary key(tenant_id,order_item_id,modifier_id), foreign key(tenant_id,order_item_id) references order_items(tenant_id,id), foreign key(tenant_id,modifier_id) references modifiers(tenant_id,id));
 create table payments(tenant_id uuid not null, id uuid not null, order_id uuid not null, shift_id uuid, device_id uuid constraint payments_device_id_fkey references devices(id), method text not null check(method in('cash','qris','transfer')), amount int not null check(amount>0), paid_at timestamptz not null,
   primary key(tenant_id,id), foreign key(tenant_id,order_id) references orders(tenant_id,id), foreign key(tenant_id,shift_id) references shifts(tenant_id,id));
+-- Pengembalian dana order lunas; satu order hanya bisa direfund sekali.
+create table refunds(tenant_id uuid not null, id uuid not null, order_id uuid not null, outlet_id uuid not null, shift_id uuid, device_id uuid constraint refunds_device_id_fkey references devices(id),
+  employee_id uuid not null, approved_by uuid not null, method text not null check(method in('cash','qris','transfer')), amount int not null check(amount>0),
+  stock text not null default 'discard' check(stock in('return','discard')), reason text not null check(char_length(btrim(reason)) between 1 and 200), created_at timestamptz not null,
+  primary key(tenant_id,id), unique(tenant_id,order_id), foreign key(tenant_id,order_id) references orders(tenant_id,id), foreign key(tenant_id,outlet_id) references outlets(tenant_id,id),
+  foreign key(tenant_id,shift_id) references shifts(tenant_id,id), foreign key(tenant_id,employee_id) references employees(tenant_id,id), foreign key(tenant_id,approved_by) references employees(tenant_id,id));
+create index refunds_outlet_idx on refunds(tenant_id,outlet_id,created_at);
 create table stock_movements(id bigserial primary key, tenant_id uuid not null, ingredient_id uuid not null, qty int not null, reason text not null, order_item_id uuid, created_at timestamptz not null default now(),
   foreign key(tenant_id,ingredient_id) references ingredients(tenant_id,id));
 create table sync_ops(tenant_id uuid not null, op_id uuid not null, created_at timestamptz not null default now(), primary key(tenant_id,op_id));
 
 do $$ declare t text; begin
-  foreach t in array array['outlets','employees','categories','products','dining_tables','ingredients','recipes','shifts','cash_movements','orders','order_items','payments','stock_movements','sync_ops','modifier_groups','modifiers','product_groups','modifier_recipes','order_item_modifiers'] loop
+  foreach t in array array['outlets','employees','categories','products','dining_tables','ingredients','recipes','shifts','cash_movements','orders','order_items','payments','stock_movements','sync_ops','modifier_groups','modifiers','product_groups','modifier_recipes','order_item_modifiers','refunds'] loop
     execute format('alter table %I enable row level security', t);
     execute format('create policy iso on %I using (tenant_id = nullif(current_setting(''app.tenant'',true),'''')::uuid)', t);
   end loop;
