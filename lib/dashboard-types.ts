@@ -66,6 +66,22 @@ export type ProductInput = {
 
 export type CategoryInput = { id?: string; name: string };
 
+export type EmployeeRole = 'owner' | 'kasir' | 'pelayan';
+
+export type Employee = {
+  id: string;
+  name: string;
+  role: EmployeeRole;
+  active: boolean;
+};
+
+export type EmployeeInput = {
+  id?: string;
+  name: string;
+  role: EmployeeRole;
+  pin?: string;
+};
+
 export type DeviceToken = { id: string; token: string };
 
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
