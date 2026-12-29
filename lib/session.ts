@@ -22,10 +22,12 @@ export async function getOwnerSession(): Promise<OwnerSession | null> {
 }
 
 export function sessionCookieOptions() {
+  const isProd = process.env.NODE_ENV === 'production';
+  // preview v0 berjalan di iframe lintas situs, cookie SameSite=Lax tidak akan terkirim
   return {
     httpOnly: true,
-    sameSite: 'lax' as const,
-    secure: process.env.NODE_ENV === 'production',
+    sameSite: isProd ? ('lax' as const) : ('none' as const),
+    secure: true,
     path: '/',
     maxAge: SESSION_MAX_AGE,
   };

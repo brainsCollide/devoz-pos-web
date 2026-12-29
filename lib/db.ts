@@ -7,6 +7,7 @@ let runner: Runner = async (tenant, fn) => {
   const c = await pool.connect();
   try {
     await c.query('begin');
+    await c.query('set local role pos_app');
     if (tenant) await c.query("select set_config('app.tenant',$1,true)", [tenant]);
     const out = await fn(async (s, p) => (await c.query(s, p)).rows);
     await c.query('commit');
