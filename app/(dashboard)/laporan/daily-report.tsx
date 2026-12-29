@@ -1,5 +1,5 @@
-import { Icon, Stats, Table } from '../../components/ui';
-import { formatRupiah, formatRupiahSigned } from '../../lib/format';
+import { Icon, Stats, Table } from '../../../components/ui';
+import { formatRupiah, formatRupiahSigned } from '../../../lib/format';
 import { PAYMENT_METHOD_META, type DailyReport } from './data';
 
 function BreakdownRow({ label, value }: { label: string; value: string }) {

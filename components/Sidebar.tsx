@@ -1,11 +1,31 @@
 'use client';
+import { useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { NAV } from '../lib/nav';
 import { Icon } from './ui';
 
-export default function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function Sidebar({ open, onClose, email }: { open: boolean; onClose: () => void; email: string }) {
   const path = usePathname();
+  const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
+  const [logoutError, setLogoutError] = useState(false);
+
+  async function logout() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setLogoutError(false);
+    try {
+      const res = await fetch('/api/auth/logout', { method: 'POST' });
+      if (!res.ok) throw new Error('logout gagal');
+      router.replace('/login');
+      router.refresh();
+    } catch {
+      setLogoutError(true);
+      setSigningOut(false);
+    }
+  }
+
   return (
     <>
       {open && <div className="fixed inset-0 z-40 bg-slate-900/30 md:hidden" onClick={onClose} />}
@@ -27,8 +47,18 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
           })}
         </nav>
         <div className="border-t border-slate-200 p-3 text-xs">
-          <p className="truncate font-semibold">Devin Owner</p>
-          <p className="truncate text-slate-500">owner@devozpos.com</p>
+          <p className="truncate font-semibold">Owner</p>
+          <p className="truncate text-slate-500" title={email}>{email}</p>
+          <button
+            type="button"
+            onClick={logout}
+            disabled={signingOut}
+            className="mt-2 flex h-7 w-full items-center gap-1.5 rounded-md px-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-60"
+          >
+            <Icon name={signingOut ? 'progress_activity' : 'logout'} className={signingOut ? 'animate-spin' : ''} />
+            {signingOut ? 'Keluar…' : 'Keluar'}
+          </button>
+          {logoutError && <p role="alert" className="mt-1 text-[11px] text-red-600">Gagal keluar. Coba lagi.</p>}
         </div>
       </aside>
     </>

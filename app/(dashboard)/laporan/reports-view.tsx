@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Badge, Icon, PageHeader } from '../../components/ui';
+import { Badge, Icon, PageHeader } from '../../../components/ui';
 import DailyReportView from './daily-report';
 import ShiftReportView from './shift-report';
 import { SAMPLE_DAILY, SAMPLE_SHIFTS } from './data';

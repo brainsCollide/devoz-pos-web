@@ -23,11 +23,15 @@ Contoh isi `data` ada di test/sync.test.ts dan lib/sync.ts. Semua id dibuat di p
 Kirim ops berurutan; yang gagal tetap di antrean.
 
 ## Dashboard (app/)
-Login/daftar, Ringkasan, Menu (kategori, resep), Stok Bahan, Meja, Karyawan, Laporan (penjualan harian & rekap shift), Pengaturan (outlet, pajak, struk, perangkat).
-Halaman dashboard masih memakai data contoh; laporan sudah punya endpoint backend, tinggal disambungkan lewat login owner.
+Login owner (`/login`), Ringkasan, Menu (kategori, resep), Stok Bahan, Meja, Karyawan, Laporan (penjualan harian & rekap shift), Pengaturan (outlet, pajak, struk, perangkat).
+Semua halaman dashboard ada di grup `app/(dashboard)/` dan dijaga oleh layout: tanpa sesi owner yang sah
+akan dialihkan ke `/login`. Login memakai `POST /api/v1/auth/login` lewat route handler `app/api/auth/login`;
+token disimpan di cookie `httpOnly` (`devoz_session`, 7 hari), dan `POST /api/auth/logout` menghapusnya.
+Membutuhkan `DATABASE_URL` dan `AUTH_SECRET` di environment.
+Halaman dashboard masih memakai data contoh; laporan sudah punya endpoint backend, tinggal disambungkan ke API.
 
 ## Belum ada
-Tampilan persis Stitch, login owner di dashboard, sambungan dashboard ke API, varian/tambahan,
+Tampilan persis Stitch, sambungan dashboard ke API, halaman daftar owner di dashboard, varian/tambahan,
 refund, kas masuk/keluar, upload gambar, pengaturan metode pembayaran dan langganan, export
 laporan, reset password, dark mode.
 

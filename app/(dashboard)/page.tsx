@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Badge, Icon, PageHeader, Stats, Table } from '../components/ui';
+import { Badge, Icon, PageHeader, Stats, Table } from '../../components/ui';
 
 const SALES = [['09:00', 35], ['10:00', 50], ['11:00', 70], ['12:00', 100], ['13:00', 65], ['14:00', 55], ['15:00', 80]] as const;
 const LOW = [['Arabica Beans 500g', 3], ['Almond Milk 1L', 5], ['Matcha Powder 250g', 2]] as const;

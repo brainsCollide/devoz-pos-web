@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Badge, Icon, Item, PageHeader } from '../../components/ui';
+import { Badge, Icon, Item, PageHeader } from '../../../components/ui';
 
 const TABS = ['Profil Outlet', 'Pajak & Service', 'Struk & Nota', 'Metode Pembayaran', 'Perangkat POS', 'Langganan'];
 
