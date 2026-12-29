@@ -9,7 +9,7 @@ export function PageHeader({ title, desc, children }: { title: string; desc: str
         <h1 className="text-lg font-bold">{title}</h1>
         <p className="text-xs text-slate-500">{desc}</p>
       </div>
-      <div className="flex gap-2">{children}</div>
+      <div className="flex flex-wrap gap-2">{children}</div>
     </div>
   );
 }

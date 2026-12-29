@@ -171,6 +171,9 @@ async function route(method: string, path: string[], s: Session | null, body: an
       await q('insert into stock_movements(tenant_id,ingredient_id,qty,reason) values($1,$2,$3,$4)', [s.t, id, body.qty, reason]);
       return { ok: true };
     }
+    if (a === 'product-groups' && method === 'GET') {
+      return q('select product_id,group_id from product_groups');
+    }
     if (a === 'orders' && method === 'GET' && id === 'recent') {
       return recentOrders(q, {
         outletId: parseOutlet(url.searchParams.get('outlet_id')),

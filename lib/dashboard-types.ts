@@ -28,6 +28,40 @@ export type Product = {
   active: boolean;
 };
 
+export type ModifierGroupKind = 'variant' | 'addon';
+
+export type ModifierGroup = {
+  id: string;
+  name: string;
+  min_select: number;
+  max_select: number;
+  active: boolean;
+};
+
+export type Modifier = {
+  id: string;
+  group_id: string;
+  name: string;
+  price: number;
+  active: boolean;
+};
+
+export type ProductGroup = { product_id: string; group_id: string };
+
+export type ModifierGroupInput = {
+  id?: string;
+  name: string;
+  kind: ModifierGroupKind;
+  maxSelect: number;
+};
+
+export type ModifierInput = {
+  id?: string;
+  groupId: string;
+  name: string;
+  price: number;
+};
+
 export type OutletInput = {
   outletId: string;
   name: string;

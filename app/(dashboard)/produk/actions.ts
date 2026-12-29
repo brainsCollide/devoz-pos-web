@@ -43,6 +43,22 @@ export async function setProductActive(id: string, active: boolean): Promise<Act
   }
 }
 
+export async function setProductGroups(productId: string, groupIds: string[]): Promise<ActionResult> {
+  if (!isUuid(productId)) return { ok: false, error: 'Produk tidak ditemukan.' };
+  if (!Array.isArray(groupIds) || groupIds.length > 50 || !groupIds.every(isUuid)) {
+    return { ok: false, error: 'Pilihan varian & tambahan tidak valid.' };
+  }
+  try {
+    await ownerApi(`products/${productId}/groups`, { method: 'PUT', body: { group_ids: [...new Set(groupIds)] } });
+    revalidatePath('/produk');
+    revalidatePath('/varian');
+    return { ok: true, data: null };
+  } catch (e) {
+    if (e instanceof ApiError) return { ok: false, error: e.message };
+    throw e;
+  }
+}
+
 export async function saveCategory(input: CategoryInput): Promise<ActionResult<Category>> {
   if (!input || typeof input !== 'object') return { ok: false, error: 'Data tidak valid.' };
   const name = typeof input.name === 'string' ? input.name.trim() : '';
