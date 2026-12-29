@@ -52,7 +52,7 @@ test('laporan harian dan rekap shift: total server, metode, selisih kas, isolasi
     op('payment.add', { id: id(), orderId: order1, shiftId: shift1, method: 'qris', amount: 26200, at }),
     // order 2: diskon 5.000, harga termasuk pajak 10%, satu item di-void
     op('order.create', {
-      id: order2, employeeId: kasir.id, receiptNo: 'K1-2', serviceBp: 0, taxBp: 1000, taxInclusive: true, roundTo: 1, discount: 5000, at,
+      id: order2, employeeId: kasir.id, receiptNo: 'K1-2', serviceBp: 0, taxBp: 1000, taxInclusive: true, roundTo: 1, discount: 5000, discountApprovedBy: boss.id, at,
       items: [
         { id: id(), productId: kopi.id, name: 'Kopi', price: 20000, qty: 1 },
         { id: id(), productId: roti.id, name: 'Roti', price: 15000, qty: 2 },

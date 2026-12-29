@@ -46,12 +46,20 @@ async function ownOrder(q: Q, id: string, outlet: string) {
   return o;
 }
 
+// void dan diskon wajib disetujui karyawan aktif berperan owner
+async function ownerApprover(q: Q, employeeId: unknown) {
+  need(typeof employeeId === 'string' && employeeId, 'butuh persetujuan owner', 403);
+  const [boss] = await q("select id from employees where id=$1 and role='owner' and active", [employeeId]);
+  need(boss, 'butuh persetujuan owner', 403);
+  return boss.id as string;
+}
+
 async function apply(q: Q, s: Session, { type, data: d }: Op) {
   const t = s.t, outlet = s.o!;
   switch (type) {
     case 'shift.open':
-      await q('insert into shifts(tenant_id,id,outlet_id,opened_by,opening_cash,opened_at) values($1,$2,$3,$4,$5,$6)',
-        [t, d.id, outlet, d.employeeId, d.openingCash, d.at]);
+      await q('insert into shifts(tenant_id,id,outlet_id,device_id,opened_by,opening_cash,opened_at) values($1,$2,$3,$4,$5,$6,$7)',
+        [t, d.id, outlet, s.d, d.employeeId, d.openingCash, d.at]);
       return;
     case 'shift.close': { // tutup buta: tidak mengembalikan selisih
       need(Number.isInteger(d.countedCash) && d.countedCash >= 0, 'countedCash tidak valid');
@@ -69,16 +77,24 @@ async function apply(q: Q, s: Session, { type, data: d }: Op) {
       const [shift] = await q('select closed_at from shifts where id=$1 and outlet_id=$2 for update', [d.shiftId, outlet]);
       need(shift, 'shift tidak ditemukan', 404);
       need(shift.closed_at === null, 'shift sudah ditutup', 409);
-      await q('insert into cash_movements(tenant_id,id,shift_id,type,amount,reason,created_at) values($1,$2,$3,$4,$5,$6,$7)',
-        [t, d.id, d.shiftId, movementType, d.amount, reason, d.at]);
+      await q('insert into cash_movements(tenant_id,id,shift_id,device_id,type,amount,reason,created_at) values($1,$2,$3,$4,$5,$6,$7,$8)',
+        [t, d.id, d.shiftId, s.d, movementType, d.amount, reason, d.at]);
       return;
     }
-    case 'order.create':
-      await q(`insert into orders(tenant_id,id,outlet_id,table_id,employee_id,receipt_no,service_bp,tax_bp,tax_inclusive,round_to,discount,created_at)
-        values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-        [t, d.id, outlet, d.tableId ?? null, d.employeeId, d.receiptNo, d.serviceBp, d.taxBp, d.taxInclusive, d.roundTo, d.discount ?? 0, d.at]);
+    case 'order.create': {
+      const orderType = d.orderType ?? 'dine_in';
+      need(orderType === 'dine_in' || orderType === 'takeaway', 'orderType harus dine_in atau takeaway');
+      const tableId = d.tableId ?? null;
+      need(!(orderType === 'takeaway' && tableId), 'takeaway tidak memakai meja');
+      const discount = d.discount ?? 0;
+      need(Number.isInteger(discount) && discount >= 0 && discount <= 1_000_000_000, 'discount harus bilangan bulat 0 atau lebih');
+      const discountApprovedBy = discount > 0 ? await ownerApprover(q, d.discountApprovedBy) : null;
+      await q(`insert into orders(tenant_id,id,outlet_id,device_id,table_id,employee_id,receipt_no,order_type,service_bp,tax_bp,tax_inclusive,round_to,discount,discount_approved_by,created_at)
+        values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+        [t, d.id, outlet, s.d, tableId, d.employeeId, d.receiptNo, orderType, d.serviceBp, d.taxBp, d.taxInclusive, d.roundTo, discount, discountApprovedBy, d.at]);
       await addItems(q, t, d.id, d.items);
       return recalc(q, d.id);
+    }
     case 'order.add_items': {
       const o = await ownOrder(q, d.orderId, outlet);
       need(o.status === 'open', 'order sudah selesai', 409);
@@ -88,18 +104,17 @@ async function apply(q: Q, s: Session, { type, data: d }: Op) {
     case 'payment.add': {
       await ownOrder(q, d.orderId, outlet);
       // uang sudah diterima di kasir, jadi selalu dicatat
-      await q('insert into payments(tenant_id,id,order_id,shift_id,method,amount,paid_at) values($1,$2,$3,$4,$5,$6,$7)',
-        [t, d.id, d.orderId, d.shiftId ?? null, d.method, d.amount, d.at]);
+      await q('insert into payments(tenant_id,id,order_id,shift_id,device_id,method,amount,paid_at) values($1,$2,$3,$4,$5,$6,$7,$8)',
+        [t, d.id, d.orderId, d.shiftId ?? null, s.d, d.method, d.amount, d.at]);
       return recalc(q, d.orderId);
     }
     case 'item.void': {
       const o = await ownOrder(q, d.orderId, outlet);
       need(o.status === 'open', 'order sudah selesai', 409);
       need(d.reason, 'alasan wajib diisi');
-      const [boss] = await q("select id from employees where id=$1 and role='owner' and active", [d.approvedBy]);
-      need(boss, 'butuh persetujuan owner', 403);
+      const approvedBy = await ownerApprover(q, d.approvedBy);
       const r = await q('update order_items set voided_by=$3, void_reason=$4 where id=$1 and order_id=$2 and voided_by is null returning id',
-        [d.itemId, d.orderId, d.approvedBy, d.reason]);
+        [d.itemId, d.orderId, approvedBy, d.reason]);
       need(r.length, 'item tidak ditemukan atau sudah batal', 409);
       if (d.stock === 'return') await q(`insert into stock_movements(tenant_id,ingredient_id,qty,reason,order_item_id)
         select tenant_id,ingredient_id,-qty,'void_return',order_item_id from stock_movements where order_item_id=$1 and reason='sale'`, [d.itemId]);

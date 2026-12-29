@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Modal from '../../../components/Modal';
+import { Icon } from '../../../components/ui';
 import type { Category, ModifierGroup, Product } from '../../../lib/dashboard-types';
 import { groupKindLabel, groupRuleText } from '../../../lib/modifiers';
 import { saveProduct, setProductGroups } from './actions';
@@ -25,6 +26,7 @@ export default function ProductForm({
   const [sku, setSku] = useState(product?.sku ?? '');
   const [categoryId, setCategoryId] = useState(product?.category_id ?? '');
   const [price, setPrice] = useState(product ? String(product.price) : '');
+  const [imageUrl, setImageUrl] = useState(product?.image_url ?? '');
   const [groupIds, setGroupIds] = useState<string[]>(selectedGroupIds);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -56,6 +58,7 @@ export default function ProductForm({
       sku: sku.trim(),
       categoryId: categoryId || null,
       price: priceValue,
+      imageUrl,
     });
     if (!res.ok) {
       setSaving(false);
@@ -127,6 +130,31 @@ export default function ProductForm({
           </select>
           <span className="block text-[11px] text-slate-500">SKU harus unik per outlet. Kosongkan jika belum ada.</span>
         </label>
+
+        <div className="flex items-start gap-3">
+          <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 text-slate-300">
+            {imageUrl.trim() ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={imageUrl.trim()} alt="Pratinjau gambar produk" className="h-full w-full object-cover" />
+            ) : (
+              <Icon name="image" className="!text-[24px]" />
+            )}
+          </span>
+          <label className="block flex-1 space-y-1">
+            <span className="text-xs font-semibold">URL Gambar (opsional)</span>
+            <input
+              className="input"
+              type="url"
+              inputMode="url"
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              maxLength={500}
+              autoComplete="off"
+              placeholder="https://…"
+            />
+            <span className="block text-[11px] text-slate-500">Tampil di aplikasi kasir dan daftar produk.</span>
+          </label>
+        </div>
 
         <fieldset className="space-y-1">
           <legend className="text-xs font-semibold">Varian & Tambahan</legend>

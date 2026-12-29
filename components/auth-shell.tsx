@@ -8,10 +8,10 @@ const FEATURES = [
 
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-screen bg-white lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <main className="min-h-screen bg-surface lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <section
         aria-label="Tentang DevOz POS"
-        className="relative hidden overflow-hidden bg-slate-900 px-12 py-12 text-white lg:flex lg:flex-col lg:justify-between xl:px-16"
+        className="relative hidden overflow-hidden bg-[#0b1220] px-12 py-12 text-white lg:flex lg:flex-col lg:justify-between xl:px-16"
       >
         <div
           aria-hidden
@@ -38,7 +38,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           <h1 className="mt-4 text-balance text-4xl font-bold leading-[1.1] tracking-tight xl:text-[44px]">
             Semua outlet Anda, dalam satu layar.
           </h1>
-          <p className="mt-4 text-pretty text-sm leading-relaxed text-slate-300">
+          <p className="mt-4 text-pretty text-sm leading-relaxed text-[#cbd5e1]">
             Pantau penjualan, stok bahan, dan selisih kas tanpa harus berdiri di belakang kasir.
           </p>
 
@@ -50,20 +50,20 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
                 </span>
                 <div>
                   <p className="text-sm font-semibold text-white">{f.title}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-slate-400">{f.desc}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#94a3b8]">{f.desc}</p>
                 </div>
               </li>
             ))}
           </ul>
         </div>
 
-        <p className="relative text-xs text-slate-500">© {new Date().getFullYear()} DevOz POS · Sistem kasir untuk pemilik bisnis.</p>
+        <p className="relative text-xs text-[#7c8aa3]">© {new Date().getFullYear()} DevOz POS · Sistem kasir untuk pemilik bisnis.</p>
       </section>
 
       <section className="flex min-h-screen flex-col justify-center px-5 py-10 sm:px-10 lg:px-16">
         <div className="mx-auto w-full max-w-sm">
           <div className="mb-10 flex items-center gap-2.5 lg:hidden">
-            <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-white">
+            <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary-fill text-white">
               <Icon name="point_of_sale" />
             </span>
             <span className="text-base font-bold tracking-tight text-slate-900">DevOz POS</span>

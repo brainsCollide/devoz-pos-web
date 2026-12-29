@@ -28,10 +28,10 @@ export default function Sidebar({ open, onClose, email }: { open: boolean; onClo
 
   return (
     <>
-      {open && <div className="fixed inset-0 z-40 bg-slate-900/30 md:hidden" onClick={onClose} />}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-52 flex-col border-r border-slate-200 bg-white transition-transform md:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+      {open && <div className="fixed inset-0 z-40 bg-black/40 md:hidden" onClick={onClose} />}
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-52 flex-col border-r border-slate-200 bg-surface transition-transform md:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="flex h-12 items-center gap-2 border-b border-slate-200 px-3">
-          <span className="grid h-7 w-7 place-items-center rounded-md bg-primary text-white"><Icon name="point_of_sale" /></span>
+          <span className="grid h-7 w-7 place-items-center rounded-md bg-primary-fill text-white"><Icon name="point_of_sale" /></span>
           <span className="text-sm font-bold text-primary">DevOz POS</span>
         </div>
         <nav className="flex-1 space-y-0.5 overflow-y-auto p-2">

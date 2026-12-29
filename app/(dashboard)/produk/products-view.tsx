@@ -3,12 +3,13 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Badge, Icon, Item, PageHeader, Stats, Table } from '../../../components/ui';
-import type { Category, ModifierGroup, Product, ProductGroup } from '../../../lib/dashboard-types';
+import type { Category, Ingredient, ModifierGroup, Product, ProductGroup, RecipeItem } from '../../../lib/dashboard-types';
 import { formatRupiah } from '../../../lib/format';
 import { groupKind } from '../../../lib/modifiers';
 import { setProductActive } from './actions';
 import CategoryManager from './category-manager';
 import ProductForm from './product-form';
+import RecipeForm from './recipe-form';
 
 const PAGE_SIZE = 10;
 
@@ -17,17 +18,22 @@ export default function ProductsView({
   categories,
   modifierGroups,
   productGroups,
+  ingredients,
+  recipes,
 }: {
   products: Product[];
   categories: Category[];
   modifierGroups: ModifierGroup[];
   productGroups: ProductGroup[];
+  ingredients: Ingredient[];
+  recipes: RecipeItem[];
 }) {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [page, setPage] = useState(1);
   const [form, setForm] = useState<{ product: Product | null } | null>(null);
+  const [recipeFor, setRecipeFor] = useState<Product | null>(null);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -43,6 +49,15 @@ export default function ProductsView({
     }
     return map;
   }, [productGroups]);
+  const recipesByProduct = useMemo(() => {
+    const map = new Map<string, RecipeItem[]>();
+    for (const r of recipes) {
+      const list = map.get(r.product_id) ?? [];
+      list.push(r);
+      map.set(r.product_id, list);
+    }
+    return map;
+  }, [recipes]);
   const activeCount = products.filter((p) => p.active).length;
   const inactiveCount = products.length - activeCount;
   const activeCategoryCount = categories.filter((c) => c.active).length;
@@ -149,8 +164,20 @@ export default function ProductsView({
                   .map((id) => groupById.get(id))
                   .filter((g): g is ModifierGroup => Boolean(g));
                 const shownGroups = linkedGroups.slice(0, 2);
+                const recipeCount = recipesByProduct.get(p.id)?.length ?? 0;
+                const sub = `${p.sku ? `SKU: ${p.sku}` : 'Tanpa SKU'} · ${recipeCount ? `Resep: ${recipeCount} bahan` : 'Belum ada resep'}`;
                 return [
-                  <Item key="produk" name={p.name} sub={p.sku ? `SKU: ${p.sku}` : 'Tanpa SKU'} />,
+                  <div key="produk" className="flex items-center gap-2">
+                    {p.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.image_url} alt="" className="h-8 w-8 shrink-0 rounded border border-slate-200 object-cover" />
+                    ) : (
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded border border-dashed border-slate-200 text-slate-300">
+                        <Icon name="image" className="!text-[16px]" />
+                      </span>
+                    )}
+                    <Item name={p.name} sub={sub} />
+                  </div>,
                   p.category_id ? categoryName.get(p.category_id) ?? '—' : '—',
                   linkedGroups.length === 0
                     ? <span key="pilihan" className="text-slate-400">—</span>
@@ -167,6 +194,15 @@ export default function ProductsView({
                   formatRupiah(p.price),
                   <Badge key="status" tone={p.active ? 'green' : 'gray'}>{p.active ? 'Aktif' : 'Nonaktif'}</Badge>,
                   <div key="aksi" className="flex gap-1">
+                    <button
+                      type="button"
+                      aria-label={`Atur resep ${p.name}`}
+                      title="Atur resep bahan"
+                      onClick={() => setRecipeFor(p)}
+                      className="grid h-7 w-7 place-items-center rounded text-slate-500 hover:bg-slate-100"
+                    >
+                      <Icon name="menu_book" />
+                    </button>
                     <button
                       type="button"
                       aria-label={`Ubah ${p.name}`}
@@ -209,6 +245,14 @@ export default function ProductsView({
           groups={modifierGroups}
           selectedGroupIds={form.product ? groupIdsByProduct.get(form.product.id) ?? [] : []}
           onClose={() => setForm(null)}
+        />
+      )}
+      {recipeFor && (
+        <RecipeForm
+          product={recipeFor}
+          ingredients={ingredients}
+          recipe={recipesByProduct.get(recipeFor.id) ?? []}
+          onClose={() => setRecipeFor(null)}
         />
       )}
       {categoriesOpen && <CategoryManager categories={categories} onClose={() => setCategoriesOpen(false)} />}

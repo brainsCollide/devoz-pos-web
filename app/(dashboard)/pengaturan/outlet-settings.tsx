@@ -349,7 +349,7 @@ export default function OutletSettings({ outlet, devices }: { outlet: Outlet; de
                         <Badge tone={d.active ? 'green' : 'gray'}>{d.active ? 'Aktif' : 'Nonaktif'}</Badge>
                         {d.active && (confirmId === d.id ? (
                           <>
-                            <button type="button" className="btn-primary !bg-red-600 hover:!bg-red-700" disabled={disconnectingId === d.id} onClick={() => disconnect(d.id)}>
+                            <button type="button" className="btn-primary !bg-[#dc2626] hover:!bg-[#b91c1c]" disabled={disconnectingId === d.id} onClick={() => disconnect(d.id)}>
                               {disconnectingId === d.id ? 'Memutus…' : 'Ya, putuskan'}
                             </button>
                             <button type="button" className="btn-outline" onClick={() => setConfirmId(null)} disabled={disconnectingId === d.id}>Batal</button>

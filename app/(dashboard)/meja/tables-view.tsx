@@ -142,7 +142,7 @@ export default function TablesView({
           <>
             <div className="grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               {rows.map((t) => (
-                <article key={t.id} className={`rounded-lg border border-slate-200 bg-white p-3 ${t.active ? '' : 'opacity-70'}`}>
+                <article key={t.id} className={`rounded-lg border border-slate-200 bg-surface p-3 ${t.active ? '' : 'opacity-70'}`}>
                   <div className="flex items-center justify-between gap-2">
                     <p className="truncate font-bold" title={t.name}>{t.name}</p>
                     <Badge tone={t.active ? 'green' : 'gray'}>{t.active ? 'Aktif' : 'Nonaktif'}</Badge>

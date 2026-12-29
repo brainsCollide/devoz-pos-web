@@ -20,21 +20,24 @@ create table modifiers(tenant_id uuid not null, id uuid default gen_random_uuid(
 create table product_groups(tenant_id uuid not null, product_id uuid not null, group_id uuid not null, primary key(tenant_id,product_id,group_id), foreign key(tenant_id,product_id) references products(tenant_id,id), foreign key(tenant_id,group_id) references modifier_groups(tenant_id,id));
 -- qty boleh negatif, mis. "tanpa gula" mengurangi pemakaian resep dasar
 create table modifier_recipes(tenant_id uuid not null, modifier_id uuid not null, ingredient_id uuid not null, qty int not null check(qty<>0), primary key(tenant_id,modifier_id,ingredient_id), foreign key(tenant_id,modifier_id) references modifiers(tenant_id,id), foreign key(tenant_id,ingredient_id) references ingredients(tenant_id,id));
-create table shifts(tenant_id uuid not null, id uuid not null, outlet_id uuid not null, opened_by uuid not null, opening_cash int not null check(opening_cash>=0), opened_at timestamptz not null, closed_at timestamptz, counted_cash int,
+create table shifts(tenant_id uuid not null, id uuid not null, outlet_id uuid not null, device_id uuid constraint shifts_device_id_fkey references devices(id), opened_by uuid not null, opening_cash int not null check(opening_cash>=0), opened_at timestamptz not null, closed_at timestamptz, counted_cash int,
   primary key(tenant_id,id), foreign key(tenant_id,outlet_id) references outlets(tenant_id,id), foreign key(tenant_id,opened_by) references employees(tenant_id,id));
-create table cash_movements(tenant_id uuid not null, id uuid not null, shift_id uuid not null, type text not null check(type in('in','out')), amount int not null check(amount>0),
+create table cash_movements(tenant_id uuid not null, id uuid not null, shift_id uuid not null, device_id uuid constraint cash_movements_device_id_fkey references devices(id), type text not null check(type in('in','out')), amount int not null check(amount>0),
   reason text not null check(char_length(btrim(reason)) between 1 and 200), created_at timestamptz not null,
   primary key(tenant_id,id), foreign key(tenant_id,shift_id) references shifts(tenant_id,id));
 create index cash_movements_shift_idx on cash_movements(tenant_id,shift_id);
-create table orders(tenant_id uuid not null, id uuid not null, outlet_id uuid not null, table_id uuid, employee_id uuid not null, receipt_no text not null,
+create table orders(tenant_id uuid not null, id uuid not null, outlet_id uuid not null, device_id uuid constraint orders_device_id_fkey references devices(id), table_id uuid, employee_id uuid not null, receipt_no text not null,
+  order_type text not null default 'dine_in' constraint orders_order_type_check check(order_type in('dine_in','takeaway')),
   service_bp int not null, tax_bp int not null, tax_inclusive boolean not null, round_to int not null check(round_to>0), discount int not null default 0 check(discount>=0),
+  discount_approved_by uuid,
   total int not null default 0, status text not null default 'open' check(status in('open','paid','void')), created_at timestamptz not null,
   primary key(tenant_id,id), unique(tenant_id,outlet_id,receipt_no), foreign key(tenant_id,outlet_id) references outlets(tenant_id,id),
-  foreign key(tenant_id,table_id) references dining_tables(tenant_id,id), foreign key(tenant_id,employee_id) references employees(tenant_id,id));
+  foreign key(tenant_id,table_id) references dining_tables(tenant_id,id), foreign key(tenant_id,employee_id) references employees(tenant_id,id),
+  constraint orders_discount_approved_by_fkey foreign key(tenant_id,discount_approved_by) references employees(tenant_id,id));
 create table order_items(tenant_id uuid not null, id uuid not null, order_id uuid not null, product_id uuid not null, name text not null, price int not null check(price>=0), qty int not null check(qty>0), note text not null default '',
   voided_by uuid, void_reason text, primary key(tenant_id,id), foreign key(tenant_id,order_id) references orders(tenant_id,id), foreign key(tenant_id,product_id) references products(tenant_id,id), foreign key(tenant_id,voided_by) references employees(tenant_id,id));
 create table order_item_modifiers(tenant_id uuid not null, order_item_id uuid not null, modifier_id uuid not null, name text not null, price int not null check(price>=0), primary key(tenant_id,order_item_id,modifier_id), foreign key(tenant_id,order_item_id) references order_items(tenant_id,id), foreign key(tenant_id,modifier_id) references modifiers(tenant_id,id));
-create table payments(tenant_id uuid not null, id uuid not null, order_id uuid not null, shift_id uuid, method text not null check(method in('cash','qris','transfer')), amount int not null check(amount>0), paid_at timestamptz not null,
+create table payments(tenant_id uuid not null, id uuid not null, order_id uuid not null, shift_id uuid, device_id uuid constraint payments_device_id_fkey references devices(id), method text not null check(method in('cash','qris','transfer')), amount int not null check(amount>0), paid_at timestamptz not null,
   primary key(tenant_id,id), foreign key(tenant_id,order_id) references orders(tenant_id,id), foreign key(tenant_id,shift_id) references shifts(tenant_id,id));
 create table stock_movements(id bigserial primary key, tenant_id uuid not null, ingredient_id uuid not null, qty int not null, reason text not null, order_item_id uuid, created_at timestamptz not null default now(),
   foreign key(tenant_id,ingredient_id) references ingredients(tenant_id,id));
