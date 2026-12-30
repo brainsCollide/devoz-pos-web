@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { migrate } from './migrate.mjs';
-import { parseBackup, restoreBackup } from './backup.mjs';
+import { decryptBackup, isEncryptedBackup, parseBackup, restoreBackup } from './backup.mjs';
 
 function parseArgs(argv) {
   const args = { file: undefined, force: false, help: false };
@@ -35,7 +35,14 @@ async function main() {
   const connectionString = restoreConnectionString();
   if (!connectionString) throw new Error('RESTORE_DATABASE_URL atau DATABASE_URL belum diatur');
   const file = path.resolve(args.file);
-  const backup = parseBackup(await readFile(file, 'utf8'));
+  let raw = await readFile(file, 'utf8');
+  if (isEncryptedBackup(raw)) {
+    if (!process.env.BACKUP_ENCRYPTION_KEY) {
+      throw new Error('berkas backup terenkripsi: BACKUP_ENCRYPTION_KEY wajib diisi');
+    }
+    raw = decryptBackup(raw, process.env.BACKUP_ENCRYPTION_KEY);
+  }
+  const backup = parseBackup(raw);
   const client = new pg.Client({ connectionString });
   await client.connect();
   try {

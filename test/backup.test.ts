@@ -3,6 +3,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { migrate } from '../scripts/migrate.mjs';
 import {
   BACKUP_FORMAT, createBackup, serializeBackup, parseBackup, verifyBackup, restoreBackup,
+  encryptBackup, decryptBackup, isEncryptedBackup,
 } from '../scripts/backup.mjs';
 import { runScheduledBackup, backupBlobPath, isAuthorizedCron } from '../lib/backup-job.ts';
 import { GET } from '../app/api/cron/backup/route.ts';
@@ -235,31 +236,48 @@ test('restore: menolak database berisi data tanpa --force dan checksum palsu', a
   assert.deepEqual(names, ['Kafe A', 'Kafe B']);
 });
 
-test('backup otomatis: unggah ke path bertanggal dan hasilnya bisa dipulihkan', async () => {
+test('backup otomatis: terenkripsi sebelum diunggah dan bisa dipulihkan', async () => {
   const db = await setupSource();
   const uploads: { pathname: string; body: string }[] = [];
   const now = new Date('2026-12-30T18:00:00.000Z');
+  const key = 'kunci-enkripsi-backup-uji';
   const result = await runScheduledBackup({
     client: db as any,
     now,
+    encryptionKey: key,
     upload: async (pathname, body) => {
       uploads.push({ pathname, body });
-      return { url: `https://blob.private.example/${pathname}` };
+      return { url: `https://blob.public.example/${pathname}` };
     },
   });
 
-  assert.equal(result.pathname, 'backups/devoz-pos-2026-12-30T18-00-00Z.json');
+  assert.equal(result.pathname, 'backups/devoz-pos-2026-12-30T18-00-00Z.json.enc');
   assert.equal(backupBlobPath(now), result.pathname);
   assert.equal(uploads.length, 1);
   assert.ok(result.tables > 20);
   assert.ok(result.rows >= 25);
   assert.ok(result.bytes > 0);
 
-  const parsed = parseBackup(uploads[0].body);
+  // blob publik tidak boleh memuat data sensitif dalam bentuk terbaca
+  const uploaded = uploads[0].body;
+  assert.equal(isEncryptedBackup(uploaded), true);
+  assert.ok(!uploaded.includes('Kafe A'));
+  assert.ok(!uploaded.includes('a@x.id'));
+  assert.ok(!uploaded.includes('hash-a'));
+
+  assert.throws(() => decryptBackup(uploaded, 'kunci-salah'), /kunci salah|rusak/);
+  const envelope = JSON.parse(uploaded);
+  const corrupted = JSON.stringify({ ...envelope, tag: 'AAAAAAAAAAAAAAAAAAAAAA==' });
+  assert.throws(() => decryptBackup(corrupted, key), /kunci salah|rusak/);
+
+  const parsed = parseBackup(decryptBackup(uploaded, key));
   const fresh = new PGlite();
   await restoreBackup(fresh as any, parsed, { migrateFn: migrate });
   assert.equal((await fresh.query<any>('select count(*)::int as n from orders')).rows[0].n, 1);
   assert.equal((await fresh.query<any>('select count(*)::int as n from users')).rows[0].n, 2);
+
+  const raw = serializeBackup(await createBackup(db as any, { now }));
+  assert.equal(decryptBackup(encryptBackup(raw, key), key), raw);
 });
 
 test('cron backup: Authorization wajib cocok dengan CRON_SECRET', async () => {
@@ -273,14 +291,19 @@ test('cron backup: Authorization wajib cocok dengan CRON_SECRET', async () => {
   assert.equal(isAuthorizedCron(req('Bearer rahasia'), 'rahasia'), true);
 
   const previous = process.env.CRON_SECRET;
+  const previousKey = process.env.BACKUP_ENCRYPTION_KEY;
   try {
     delete process.env.CRON_SECRET;
     assert.equal((await GET(req())).status, 503);
     process.env.CRON_SECRET = 'rahasia-cron';
     assert.equal((await GET(req('Bearer salah'))).status, 401);
     assert.equal((await GET(req())).status, 401);
+    delete process.env.BACKUP_ENCRYPTION_KEY;
+    assert.equal((await GET(req('Bearer rahasia-cron'))).status, 503);
   } finally {
     if (previous === undefined) delete process.env.CRON_SECRET;
     else process.env.CRON_SECRET = previous;
+    if (previousKey === undefined) delete process.env.BACKUP_ENCRYPTION_KEY;
+    else process.env.BACKUP_ENCRYPTION_KEY = previousKey;
   }
 });

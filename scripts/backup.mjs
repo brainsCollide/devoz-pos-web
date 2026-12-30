@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +6,63 @@ import pg from 'pg';
 
 export const BACKUP_FORMAT = 'devoz-pos-backup';
 export const BACKUP_VERSION = 1;
+export const ENCRYPTED_BACKUP_FORMAT = 'devoz-pos-backup-encrypted';
+
+function encryptionKey(secret) {
+  if (typeof secret !== 'string' || !secret) {
+    throw new Error('BACKUP_ENCRYPTION_KEY belum diatur');
+  }
+  return createHash('sha256').update(secret).digest();
+}
+
+export function encryptBackup(text, secret) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', encryptionKey(secret), iv);
+  const ciphertext = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+  return JSON.stringify({
+    format: ENCRYPTED_BACKUP_FORMAT,
+    version: 1,
+    algorithm: 'aes-256-gcm',
+    iv: iv.toString('base64'),
+    tag: cipher.getAuthTag().toString('base64'),
+    ciphertext: ciphertext.toString('base64'),
+  });
+}
+
+export function isEncryptedBackup(text) {
+  try {
+    const parsed = JSON.parse(text);
+    return parsed?.format === ENCRYPTED_BACKUP_FORMAT;
+  } catch {
+    return false;
+  }
+}
+
+export function decryptBackup(text, secret) {
+  let envelope;
+  try {
+    envelope = JSON.parse(text);
+  } catch {
+    throw new Error('backup terenkripsi tidak valid: bukan JSON');
+  }
+  if (envelope?.format !== ENCRYPTED_BACKUP_FORMAT || envelope.version !== 1 || envelope.algorithm !== 'aes-256-gcm') {
+    throw new Error('backup terenkripsi tidak valid: format tidak dikenal');
+  }
+  try {
+    const decipher = createDecipheriv(
+      'aes-256-gcm',
+      encryptionKey(secret),
+      Buffer.from(envelope.iv, 'base64'),
+    );
+    decipher.setAuthTag(Buffer.from(envelope.tag, 'base64'));
+    return Buffer.concat([
+      decipher.update(Buffer.from(envelope.ciphertext, 'base64')),
+      decipher.final(),
+    ]).toString('utf8');
+  } catch {
+    throw new Error('backup terenkripsi gagal didekripsi (kunci salah atau berkas rusak)');
+  }
+}
 
 const JSON_TYPES = new Set(['json', 'jsonb']);
 
@@ -226,6 +283,9 @@ async function resetSequences(client) {
  * berisi data). Skema dibuat lewat `migrateFn` (dari scripts/migrate.mjs), lalu
  * seluruh tabel diisi ulang dalam satu transaksi dengan urutan foreign key dan
  * sequence yang disetel ulang.
+ * @param {any} client
+ * @param {any} backup
+ * @param {{ force?: boolean, migrateFn?: (client: any) => Promise<any> }} [options]
  */
 export async function restoreBackup(client, backup, { force = false, migrateFn } = {}) {
   verifyBackup(backup);

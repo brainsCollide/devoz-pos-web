@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { backupFileName, createBackup, serializeBackup } from '../scripts/backup.mjs';
+import { backupFileName, createBackup, encryptBackup, serializeBackup } from '../scripts/backup.mjs';
 
 export type BackupQueryable = {
   query: (text: string, params?: unknown[]) => Promise<{ rows: any[] }>;
@@ -13,20 +13,22 @@ export function isAuthorizedCron(req: Request, secret: string | undefined): bool
 }
 
 export function backupBlobPath(now: Date): string {
-  return `backups/${backupFileName(now)}`;
+  return `backups/${backupFileName(now)}.enc`;
 }
 
 export async function runScheduledBackup({
   client,
   upload,
+  encryptionKey,
   now = new Date(),
 }: {
   client: BackupQueryable;
   upload: (pathname: string, body: string) => Promise<{ url: string }>;
+  encryptionKey: string | undefined;
   now?: Date;
 }) {
   const backup = await createBackup(client, { now });
-  const body = serializeBackup(backup);
+  const body = encryptBackup(serializeBackup(backup), encryptionKey ?? '');
   const pathname = backupBlobPath(now);
   const uploaded = await upload(pathname, body);
   const rows = backup.tables.reduce((total: number, table: { rows: unknown[][] }) => total + table.rows.length, 0);
