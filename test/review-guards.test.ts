@@ -92,7 +92,7 @@ test('perlu ditinjau dan pengaman transaksi: bayar tertahan, pelaku item, satu s
   // order sudah dibatalkan
   assert.equal((await push('order.create', orderData({ id: orderVoid, receiptNo: 'K1-VOID', items: [{ id: orderVoidItem, productId: kopi.id, name: 'Kopi', price: 20000, qty: 1 }] }))).ok, true);
   assert.equal((await push('item.void', { orderId: orderVoid, itemId: orderVoidItem, reason: 'salah input', approvedBy: boss.id, stock: 'discard', at })).ok, true);
-  assert.equal((await push('payment.add', { id: id(), orderId: orderVoid, employeeId: kasir.id, method: 'cash', amount: 20000, at })).ok, true);
+  assert.equal((await push('payment.add', { id: id(), orderId: orderVoid, shiftId: shift2, employeeId: kasir.id, method: 'cash', amount: 20000, at })).ok, true);
   // shift sudah ditutup
   assert.equal((await push('order.create', orderData({ id: orderClosedShift, receiptNo: 'K1-CLOSED' }))).ok, true);
   assert.equal((await push('payment.add', { id: id(), orderId: orderClosedShift, shiftId: shift1, employeeId: kasir.id, method: 'cash', amount: 20000, at })).ok, true);
@@ -102,24 +102,25 @@ test('perlu ditinjau dan pengaman transaksi: bayar tertahan, pelaku item, satu s
   assert.equal((await push('order.refund', { id: id(), orderId: orderRefund, employeeId: kasir.id, approvedBy: boss.id, reason: 'salah order', method: 'qris', at: '2026-12-29T03:30:00Z' })).ok, true);
   assert.equal((await push('payment.add', { id: id(), orderId: orderRefund, shiftId: shift2, employeeId: kasir.id, method: 'cash', amount: 5000, at: '2026-12-29T03:31:00Z' })).ok, true);
 
-  // 5. harga beda dari menu dan varian melanggar min/maks tetap diterima, tetapi ditandai
+  // 5. varian/modifier tidak valid ditolak; harga dasar beda dari menu tetap diterima dengan tanda untuk ditinjau
   const group = await post('modifier-groups', { name: 'Ukuran', min_select: 1, max_select: 1 });
   const large = await post('modifiers', { group_id: group.id, name: 'Large', price: 5000 });
   const small = await post('modifiers', { group_id: group.id, name: 'Small', price: 0 });
   await call('PUT', `products/${kopi.id}/groups`, owner, { group_ids: [group.id] });
+  const teh = await post('products', { name: 'Teh', price: 10000 });
   const baseOrder = { employeeId: kasir.id, serviceBp: 0, taxBp: 0, taxInclusive: false, roundTo: 1, at };
 
   const orderBadPrice = id();
   assert.equal((await push('order.create', { ...baseOrder, id: orderBadPrice, receiptNo: 'K1-BADPRICE',
-    items: [{ id: id(), productId: kopi.id, name: 'Kopi', price: 18000, qty: 1 }] })).ok, true);
+    items: [{ id: id(), productId: teh.id, name: 'Teh', price: 8000, qty: 1 }] })).ok, true);
   const orderBadVariant = id();
   assert.equal((await push('order.create', { ...baseOrder, id: orderBadVariant, receiptNo: 'K1-BADVAR',
     items: [{ id: id(), productId: kopi.id, name: 'Kopi', price: 20000, qty: 1,
-      modifiers: [{ modifierId: large.id, name: 'Large', price: 5000 }, { modifierId: small.id, name: 'Small', price: 0 }] }] })).ok, true);
+      modifiers: [{ modifierId: large.id, name: 'Large', price: 5000 }, { modifierId: small.id, name: 'Small', price: 0 }] }] })).ok, false);
   const orderBadModPrice = id();
   assert.equal((await push('order.create', { ...baseOrder, id: orderBadModPrice, receiptNo: 'K1-BADMOD',
     items: [{ id: id(), productId: kopi.id, name: 'Kopi', price: 20000, qty: 1,
-      modifiers: [{ modifierId: large.id, name: 'Large', price: 6000 }] }] })).ok, true);
+      modifiers: [{ modifierId: large.id, name: 'Large', price: 6000 }] }] })).ok, false);
   const orderValidVariant = id();
   assert.equal((await push('order.create', { ...baseOrder, id: orderValidVariant, receiptNo: 'K1-OKVAR',
     items: [{ id: id(), productId: kopi.id, name: 'Kopi', price: 20000, qty: 1,
@@ -134,12 +135,12 @@ test('perlu ditinjau dan pengaman transaksi: bayar tertahan, pelaku item, satu s
   const orderRows = (await db.query<any>('select id, status, review_flags from orders where id = any($1::uuid[]) order by id', [[orderPaid, orderVoid, orderClosedShift, orderRefund]])).rows;
   const statusById = Object.fromEntries(orderRows.map((r) => [r.id, r.status]));
   assert.deepEqual(statusById, { [orderPaid]: 'paid', [orderVoid]: 'void', [orderClosedShift]: 'open', [orderRefund]: 'refunded' });
-  const flagRows = (await db.query<any>('select id, review_flags from orders where id = any($1::uuid[])', [[orderBadPrice, orderBadVariant, orderBadModPrice, orderValidVariant]])).rows;
+  const flagRows = (await db.query<any>('select id, review_flags from orders where id = any($1::uuid[])', [[orderBadPrice, orderValidVariant]])).rows;
   const flagsById = Object.fromEntries(flagRows.map((r) => [r.id, r.review_flags.map((f: any) => f.code).sort()]));
-  assert.deepEqual(flagsById[orderBadPrice], ['harga_beda', 'varian_tidak_valid']);
-  assert.deepEqual(flagsById[orderBadVariant], ['varian_tidak_valid']);
-  assert.deepEqual(flagsById[orderBadModPrice], ['harga_beda']);
+  assert.deepEqual(flagsById[orderBadPrice], ['harga_beda']);
   assert.deepEqual(flagsById[orderValidVariant], []);
+  const rejectedOrders = (await db.query<any>('select count(*)::int as n from orders where id = any($1::uuid[])', [[orderBadVariant, orderBadModPrice]])).rows[0].n;
+  assert.equal(rejectedOrders, 0);
   const paymentReasons = (await db.query<any>('select review_reason, count(*)::int as n from payments where review_reason is not null group by review_reason order by review_reason')).rows;
   assert.deepEqual(paymentReasons, [
     { review_reason: 'order sudah dibatalkan', n: 1 },
@@ -158,11 +159,11 @@ test('perlu ditinjau dan pengaman transaksi: bayar tertahan, pelaku item, satu s
     ['K1-REFUND', 'cash', 5000, 'order sudah direfund'],
     ['K1-VOID', 'cash', 20000, 'order sudah dibatalkan'],
   ]);
-  assert.equal(new Set(reviews.orders.map((o: any) => o.id)).size, 3);
-  assert.ok([orderBadPrice, orderBadVariant, orderBadModPrice].every((oid) => reviews.orders.some((o: any) => o.id === oid)));
+  assert.equal(new Set(reviews.orders.map((o: any) => o.id)).size, 1);
+  assert.ok(reviews.orders.some((o: any) => o.id === orderBadPrice));
   assert.ok(!reviews.orders.some((o: any) => o.id === orderValidVariant));
   const bad = reviews.orders.find((o: any) => o.id === orderBadPrice);
-  assert.deepEqual(bad.review_flags.map((f: any) => f.code).sort(), ['harga_beda', 'varian_tidak_valid']);
+  assert.deepEqual(bad.review_flags.map((f: any) => f.code).sort(), ['harga_beda']);
   assert.equal(bad.cashier_name, 'Sari');
   assert.equal(reviews.payments.find((p: any) => p.review_reason === 'order sudah dibayar lunas').amount, 1000);
   assert.equal((await call('GET', 'reviews', device)).status, 403);
