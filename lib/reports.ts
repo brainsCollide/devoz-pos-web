@@ -28,8 +28,10 @@ export function parseLimit(value: string | null, fallback: number, max: number):
 }
 
 /**
- * Penjualan harian: order lunas (status 'paid') yang pembayaran terakhirnya jatuh
- * pada tanggal tersebut (WIB). Order yang belum lunas dan item void tidak dihitung.
+ * Penjualan harian: order yang pernah lunas (status 'paid' atau 'refunded') menurut
+ * pembayaran terakhirnya pada tanggal tersebut (WIB). Order yang kemudian direfund
+ * tetap dihitung pada tanggal penjualannya, lalu refund dikurangkan pada tanggal refund.
+ * Order yang belum lunas dan item void tidak dihitung.
  */
 export async function dailyReport(q: Q, { date, outletId }: { date: string; outletId: string | null }) {
   const orders = await q(
@@ -45,7 +47,7 @@ export async function dailyReport(q: Q, { date, outletId }: { date: string; outl
        select tenant_id, order_id, sum(price * qty)::int as subtotal, sum(qty)::int as qty
        from order_items where voided_by is null group by tenant_id, order_id
      ) i on i.tenant_id = o.tenant_id and i.order_id = o.id
-     where o.status = 'paid'
+     where o.status in ('paid','refunded')
        and (po.paid_at at time zone $3::text)::date = $1::date
        and ($2::uuid is null or o.outlet_id = $2::uuid)
      order by po.paid_at`,
@@ -54,7 +56,7 @@ export async function dailyReport(q: Q, { date, outletId }: { date: string; outl
 
   const summary = {
     subtotal: 0, discount: 0, service: 0, tax: 0, rounding: 0,
-    total: 0, transactions: 0, items_sold: 0, avg_per_transaction: 0,
+    gross_total: 0, refund_total: 0, total: 0, transactions: 0, items_sold: 0, avg_per_transaction: 0,
   };
   const byHour = new Map<number, { hour: number; transactions: number; amount: number }>();
   for (const o of orders) {
@@ -67,7 +69,7 @@ export async function dailyReport(q: Q, { date, outletId }: { date: string; outl
     summary.service += t.service;
     summary.tax += t.tax;
     summary.rounding += t.rounding;
-    summary.total += o.total;
+    summary.gross_total += o.total;
     summary.transactions += 1;
     summary.items_sold += o.items_sold;
     const h = byHour.get(o.paid_hour) ?? { hour: o.paid_hour, transactions: 0, amount: 0 };
@@ -75,7 +77,7 @@ export async function dailyReport(q: Q, { date, outletId }: { date: string; outl
     h.amount += o.total;
     byHour.set(o.paid_hour, h);
   }
-  summary.avg_per_transaction = summary.transactions ? Math.round(summary.total / summary.transactions) : 0;
+  summary.avg_per_transaction = summary.transactions ? Math.round(summary.gross_total / summary.transactions) : 0;
   const hours = [...byHour.values()].sort((a, b) => a.hour - b.hour);
 
   const methods = await q(
@@ -83,7 +85,7 @@ export async function dailyReport(q: Q, { date, outletId }: { date: string; outl
        select o.tenant_id, o.id, max(p.paid_at) as paid_at
        from orders o
        join payments p on p.tenant_id = o.tenant_id and p.order_id = o.id
-       where o.status = 'paid' and ($2::uuid is null or o.outlet_id = $2::uuid)
+       where o.status in ('paid','refunded') and ($2::uuid is null or o.outlet_id = $2::uuid)
        group by o.tenant_id, o.id
      )
      select p.method, count(*)::int as count, sum(p.amount)::int as amount
@@ -100,7 +102,7 @@ export async function dailyReport(q: Q, { date, outletId }: { date: string; outl
        select o.tenant_id, o.id, max(p.paid_at) as paid_at
        from orders o
        join payments p on p.tenant_id = o.tenant_id and p.order_id = o.id
-       where o.status = 'paid' and ($2::uuid is null or o.outlet_id = $2::uuid)
+       where o.status in ('paid','refunded') and ($2::uuid is null or o.outlet_id = $2::uuid)
        group by o.tenant_id, o.id
      )
      select oi.product_id, max(oi.name) as name, sum(oi.qty)::int as qty, sum(oi.qty * oi.price)::int as amount
@@ -113,8 +115,7 @@ export async function dailyReport(q: Q, { date, outletId }: { date: string; outl
     [date, outletId, TZ],
   );
 
-  // Order yang sudah direfund tidak lagi berstatus 'paid' (keluar dari ringkasan di atas),
-  // jadi refund tanggal ini ditampilkan terpisah.
+  // Omzet tanggal penjualan tetap; refund dikurangkan pada tanggal refund terjadi.
   const refundRows = await q(
     `select r.id, r.order_id, r.amount, r.method, r.reason, r.created_at,
             o.receipt_no, e.name as employee_name, a.name as approved_by_name
@@ -138,6 +139,8 @@ export async function dailyReport(q: Q, { date, outletId }: { date: string; outl
     employee_name: r.employee_name,
     approved_by_name: r.approved_by_name,
   }));
+  summary.refund_total = refunds.reduce((sum, r) => sum + r.amount, 0);
+  summary.total = summary.gross_total - summary.refund_total;
 
   return { date, summary, hours, methods, top_products: topProducts, refunds };
 }

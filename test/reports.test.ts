@@ -84,7 +84,7 @@ test('laporan harian dan rekap shift: total server, metode, selisih kas, isolasi
   const daily = (await call('GET', 'reports/daily?date=2026-12-27', owner)).body;
   assert.deepEqual(daily.summary, {
     subtotal: 90000, discount: 5000, service: 2000, tax: 8291, rounding: 0,
-    total: 91200, transactions: 2, items_sold: 5, avg_per_transaction: 45600,
+    gross_total: 91200, refund_total: 0, total: 91200, transactions: 2, items_sold: 5, avg_per_transaction: 45600,
   });
   assert.deepEqual(daily.hours, [{ hour: 12, transactions: 2, amount: 91200 }]);
   assert.deepEqual(daily.methods, [

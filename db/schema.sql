@@ -48,7 +48,7 @@ create table payments(tenant_id uuid not null, id uuid not null, order_id uuid n
 create table refunds(tenant_id uuid not null, id uuid not null, order_id uuid not null, outlet_id uuid not null, shift_id uuid, device_id uuid constraint refunds_device_id_fkey references devices(id),
   employee_id uuid not null, approved_by uuid not null, method text not null check(method in('cash','qris','transfer')), amount int not null check(amount>0),
   stock text not null default 'discard' check(stock in('return','discard')), reason text not null check(char_length(btrim(reason)) between 1 and 200), created_at timestamptz not null,
-  primary key(tenant_id,id), unique(tenant_id,order_id), foreign key(tenant_id,order_id) references orders(tenant_id,id), foreign key(tenant_id,outlet_id) references outlets(tenant_id,id),
+  primary key(tenant_id,id), unique(tenant_id,order_id), constraint refunds_cash_shift_check check(method <> 'cash' or shift_id is not null), foreign key(tenant_id,order_id) references orders(tenant_id,id), foreign key(tenant_id,outlet_id) references outlets(tenant_id,id),
   foreign key(tenant_id,shift_id) references shifts(tenant_id,id), foreign key(tenant_id,employee_id) references employees(tenant_id,id), foreign key(tenant_id,approved_by) references employees(tenant_id,id));
 create index refunds_outlet_idx on refunds(tenant_id,outlet_id,created_at);
 create table stock_movements(id bigserial primary key, tenant_id uuid not null, ingredient_id uuid not null, qty int not null, reason text not null, order_item_id uuid, created_at timestamptz not null default now(),

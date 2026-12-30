@@ -29,7 +29,7 @@ export default function DailyReportView({ report, date, onDateChange }: {
       <section className="card flex flex-wrap items-end justify-between gap-2 p-3">
         <div>
           <h2 className="font-bold">Penjualan Harian</h2>
-          <p className="text-[11px] text-slate-500">Order lunas menurut waktu pembayaran terakhir (WIB), tanpa order yang sudah direfund.</p>
+          <p className="text-[11px] text-slate-500">Order lunas menurut waktu pembayaran terakhir (WIB), termasuk yang kemudian direfund; refund dikurangkan pada tanggal refund.</p>
         </div>
         <div className="flex items-center gap-1.5">
           <label htmlFor="report-date" className="text-xs font-semibold text-slate-600">Tanggal</label>
@@ -38,7 +38,10 @@ export default function DailyReportView({ report, date, onDateChange }: {
       </section>
 
       <Stats items={[
-        { label: 'Total Penjualan', value: formatRupiah(summary.total), icon: 'payments', note: `${summary.transactions} transaksi lunas` },
+        {
+          label: 'Total Penjualan', value: formatRupiah(summary.total), icon: 'payments',
+          note: `${summary.transactions} transaksi lunas${summary.refund_total ? ` · refund ${formatRupiah(summary.refund_total)}` : ''}`,
+        },
         { label: 'Rata-rata Struk', value: formatRupiah(summary.avg_per_transaction), icon: 'receipt_long', note: 'Per transaksi lunas' },
         { label: 'Item Terjual', value: `${summary.items_sold} pcs`, icon: 'inventory_2', note: 'Tanpa item void' },
         { label: 'Diskon', value: formatRupiah(summary.discount), icon: 'sell', note: 'Diberikan ke pelanggan' },
@@ -119,12 +122,14 @@ export default function DailyReportView({ report, date, onDateChange }: {
               <BreakdownRow label="Service charge" value={formatRupiah(summary.service)} />
               <BreakdownRow label="Pajak" value={formatRupiah(summary.tax)} />
               <BreakdownRow label="Pembulatan" value={formatRupiahSigned(summary.rounding)} />
+              <BreakdownRow label="Total Penjualan Kotor" value={formatRupiah(summary.gross_total)} />
+              <BreakdownRow label="Refund Tanggal Ini" value={summary.refund_total ? `-${formatRupiah(summary.refund_total)}` : formatRupiah(0)} />
             </dl>
             <div className="mt-2 flex items-center justify-between border-t-2 border-dashed border-slate-200 pt-2">
-              <span className="text-xs font-bold">Total Penjualan</span>
+              <span className="text-xs font-bold">Total Penjualan Bersih</span>
               <span className="text-base font-bold tabular-nums text-primary">{formatRupiah(summary.total)}</span>
             </div>
-            <p className="mt-2 text-[11px] text-slate-500">Subtotal − diskon + service + pajak + pembulatan. Tarif mengikuti pengaturan outlet.</p>
+            <p className="mt-2 text-[11px] text-slate-500">Subtotal − diskon + service + pajak + pembulatan = total kotor, lalu dikurangi refund pada tanggal ini. Tarif mengikuti pengaturan outlet.</p>
           </section>
 
           <section className="card p-3">
@@ -164,7 +169,7 @@ export default function DailyReportView({ report, date, onDateChange }: {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 p-3">
             <div>
               <h2 id="daily-refunds-title" className="font-bold">Refund pada Tanggal Ini</h2>
-              <p className="text-[11px] text-slate-500">Order lunas yang dikembalikan dananya; tidak dihitung dalam penjualan di atas.</p>
+              <p className="text-[11px] text-slate-500">Order lunas yang dikembalikan dananya; nominalnya dikurangkan dari total penjualan tanggal ini.</p>
             </div>
             <span className="text-[11px] text-slate-500">{report.refunds.length} refund</span>
           </div>
