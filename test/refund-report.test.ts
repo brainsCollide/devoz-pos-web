@@ -47,8 +47,9 @@ test('refund: omzet tanggal penjualan tetap, refund dikurangkan pada tanggal ref
     }),
     op('payment.add', { id: id(), orderId: order1, shiftId: shift1, employeeId: kasir.id, method: 'cash', amount: 20000, at: '2026-12-20T05:05:00Z' }),
   );
-  // hari 2 (21 Des): shift baru, lalu refund tunai order hari 1 dicatat pada tanggal 21 Des
+  // hari 2 (21 Des): shift kemarin ditutup dulu (satu shift terbuka per perangkat), lalu shift baru dibuka
   await send(
+    op('shift.close', { id: shift1, employeeId: kasir.id, countedCash: 120000, at: '2026-12-20T10:00:00Z' }),
     op('shift.open', { id: shift2, employeeId: kasir.id, openingCash: 50000, at: '2026-12-21T01:00:00Z' }),
   );
   await send(
@@ -95,7 +96,7 @@ test('refund: omzet tanggal penjualan tetap, refund dikurangkan pada tanggal ref
   assert.equal(refundShift.cash_refund, 20000);
   assert.equal(refundShift.expected_cash, 30000);
   assert.deepEqual(shifts.totals, {
-    shifts: 2, open: 2, total_sales: 20000, cash_sales: 20000, cash_in: 0, cash_out: 0,
+    shifts: 2, open: 1, total_sales: 20000, cash_sales: 20000, cash_in: 0, cash_out: 0,
     non_cash_sales: 0, refund_total: 20000, cash_refund: 20000, difference: 0,
   });
 

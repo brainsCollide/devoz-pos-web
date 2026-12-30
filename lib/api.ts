@@ -2,6 +2,7 @@ import { tx, type Q } from './db.ts';
 import { sign, verify, hash, check, type Session } from './auth.ts';
 import { push } from './sync.ts';
 import { dailyReport, shiftReport, recentOrders, adjustmentsReport, parseDate, parseOutlet, parseLimit } from './reports.ts';
+import { reviewList } from './reviews.ts';
 import { loadSubscription } from './subscription.ts';
 import { need, HttpError } from './error.ts';
 import { EMPLOYEE_ROLES, isEmployeeRole } from './employees.ts';
@@ -193,6 +194,10 @@ async function route(method: string, path: string[], s: Session | null, body: an
         outletId: parseOutlet(url.searchParams.get('outlet_id')),
         limit: parseLimit(url.searchParams.get('limit'), 5, 20),
       });
+    }
+    if (a === 'reviews' && method === 'GET' && !id) {
+      need(s.role === 'owner', 'daftar tinjauan hanya untuk owner', 403);
+      return reviewList(q, { limit: parseLimit(url.searchParams.get('limit'), 50, 100) });
     }
     if (a === 'reports') {
       need(s.role === 'owner', 'laporan hanya untuk owner', 403);

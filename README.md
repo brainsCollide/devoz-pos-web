@@ -27,6 +27,10 @@
   adalah jejak item void (waktu, alasan, kasir, owner penyetuju), diskon order, dan refund pada rentang tanggal (WIB).
 - GET orders/recent?limit=5[&outlet_id=] → transaksi lunas terbaru (maks. limit 20), urut pembayaran terakhir.
   Hanya owner (token perangkat 403).
+- GET reviews?limit=50 → {payments, orders} daftar "Perlu ditinjau" (maks. limit 100, hanya owner; token perangkat 403).
+  `payments` memuat pembayaran yang sudah diterima tetapi tertahan (`review_reason`: order sudah dibayar lunas/dibatalkan/direfund
+  atau shift sudah ditutup); `orders` memuat order bertanda (`review_flags`: harga beda dari menu atau varian melanggar min/maks).
+  Pembayaran tertahan tetap tersimpan di `payments`, tetapi tidak mengubah status order, kas shift, maupun laporan penjualan.
 - GET subscription → {plan, until, grace_until, grace_days, state: active|grace|expired, days_left}. Tenant baru mendapat
   14 hari; setelah `until` masih ada masa tenggang 7 hari. Selama `expired`, POST sync/push ditolak 402 (transaksi offline
   tetap di perangkat). sync/pull ikut mengirim `subscription` agar aplikasi kasir bisa menampilkan peringatan.
@@ -36,22 +40,28 @@
 Jenis op: shift.open, shift.close, cash.in, cash.out, order.create, order.add_items, payment.add, item.void, order.refund.
 Contoh isi `data` ada di test/sync.test.ts dan lib/sync.ts. Semua id dibuat di perangkat (UUID).
 Kirim ops berurutan; yang gagal tetap di antrean.
-Setiap op transaksi membawa `employeeId` karyawan aktif pelakunya. Menurut tabel peran: ambil order
-(`order.create`) boleh semua peran, sedangkan `payment.add`, `cash.in`/`cash.out`, dan `shift.open`/`shift.close`
+Setiap op transaksi membawa `employeeId` karyawan aktif pelakunya, termasuk `order.add_items`; pelaku tiap item
+dicatat di `order_items.added_by`. Menurut tabel peran: ambil order (`order.create` dan `order.add_items`) boleh semua
+peran, sedangkan `payment.add`, `cash.in`/`cash.out`, dan `shift.open`/`shift.close`
 hanya boleh kasir atau owner (pelayan ditolak); void item dan diskon > 0 wajib disetujui karyawan aktif berperan owner
 (`approvedBy` / `discountApprovedBy`).
 `cash.in`/`cash.out` memakai `data {id, shiftId, employeeId, amount, reason, at}`; nominal bilangan bulat positif, alasan wajib
 (maks. 200 karakter), dan hanya diterima untuk shift outlet perangkat yang masih berjalan (shift ditutup → gagal).
 `cash.in` menambah kas laci, `cash.out` mengurangi kas laci (mis. belanja mendadak atau setoran).
-`shift.close` memakai `data {id, employeeId, countedCash, at}`.
+`shift.close` memakai `data {id, employeeId, countedCash, at}`. Satu perangkat hanya boleh memiliki satu shift terbuka;
+`shift.open` kedua pada perangkat yang sama ditolak 409 dan dijaga juga oleh index unik.
 `order.create` menerima `orderType` (`dine_in` bawaan, atau `takeaway`; takeaway tidak boleh memakai `tableId`).
+Bila `tableId` diisi, meja harus milik outlet perangkat pengirim.
 `discount` > 0 wajib menyertakan `discountApprovedBy` berisi id karyawan aktif berperan owner; tanpa itu op gagal.
+Harga item/pilihan yang berbeda dari menu atau pilihan varian yang melanggar `min_select`/`max_select` tetap diterima
+(total memakai harga dari perangkat), tetapi order ditandai di `orders.review_flags` untuk ditinjau owner.
 `payment.add` memakai `data {id, orderId, employeeId, shiftId?, method, amount, at}`; `method` salah satu dari
-`cash`, `qris`, `transfer`, nominal bilangan bulat positif, order harus masih `open` (order lunas, batal, atau sudah direfund ditolak),
-pembayaran gabungan boleh selama totalnya tidak melebihi sisa tagihan, dan `shiftId` (bila diisi) harus shift outlet
-perangkat yang masih berjalan.
+`cash`, `qris`, `transfer`, nominal bilangan bulat positif, dan `shiftId` (bila diisi) harus shift outlet perangkat.
+Pembayaran untuk order yang masih `open` dengan shift berjalan diterapkan normal (pembayaran gabungan boleh selama
+totalnya tidak melebihi sisa tagihan). Bila order sudah lunas/batal/refund atau shift sudah ditutup, pembayaran tetap
+disimpan dengan `payments.review_reason` terisi dan muncul di `GET reviews` tanpa mengubah status order atau laporan.
 Server mencatat `device_id` perangkat pengirim pada order, shift, pembayaran, mutasi kas, dan refund, serta `employee_id`
-karyawan pelaku pada order, pembayaran, mutasi kas, `opened_by`/`closed_by` shift.
+karyawan pelaku pada order, pembayaran, mutasi kas, `opened_by`/`closed_by` shift, dan `order_items.added_by`.
 `item.void` dengan `stock: 'return'` mengembalikan stok lewat `stock_movements` (`void_return`); selain itu barang dianggap
 terbuang: stok dikembalikan lalu dicatat `void_discard` dengan jumlah yang sama sehingga net nol tetapi ada jejak.
 `order.refund` {id, orderId, employeeId, approvedBy, reason, method (cash|qris|transfer), shiftId?, stock? ('return'|'discard'), at}
@@ -61,7 +71,7 @@ Refund `method: 'cash'` wajib menyertakan `shiftId` berisi shift outlet perangka
 seharusnya shift tersebut; refund `qris`/`transfer` boleh tanpa `shiftId`.
 
 ## Dashboard (app/)
-Daftar owner baru (`/register`), Login owner (`/login`), Ringkasan, Produk & Kategori, Varian & Tambahan, Stok Bahan, Meja, Karyawan, Laporan (penjualan harian & rekap shift), Pengaturan (outlet, pajak, struk, perangkat).
+Daftar owner baru (`/register`), Login owner (`/login`), Ringkasan, Produk & Kategori, Varian & Tambahan, Stok Bahan, Meja, Karyawan, Laporan (penjualan harian & rekap shift), Perlu Ditinjau, Pengaturan (outlet, pajak, struk, perangkat).
 Semua halaman dashboard ada di grup `app/(dashboard)/` dan dijaga oleh layout: tanpa sesi owner yang sah
 akan dialihkan ke `/login`. Login memakai `POST /api/v1/auth/login` lewat route handler `app/api/auth/login`;
 token disimpan di cookie `httpOnly` (`devoz_session`, 7 hari), dan `POST /api/auth/logout` menghapusnya.
@@ -81,6 +91,9 @@ Sudah tersambung ke API:
   (nama, harga bulat ≥ 0, aktif/nonaktif), filter jenis, pencarian, paginasi, serta lihat berapa produk memakai tiap grup.
 - Laporan: penjualan harian, rekap shift, dan tab Void, Diskon & Refund dengan filter tanggal/outlet, plus export CSV di browser.
   Rekap shift menampilkan kas masuk/keluar per shift, refund, kas seharusnya, selisih, serta rincian mutasi kas beserta alasannya.
+- Perlu Ditinjau (`/perlu-ditinjau`): daftar pembayaran yang sudah diterima tetapi tertahan (order lunas/batal/refund atau
+  shift tutup) dan order yang harganya berbeda dari menu atau variannya melanggar min/maks, lengkap dengan alasan dan nominal
+  (`GET /reviews`).
 - Pengaturan Outlet menampilkan kartu langganan (paket, tanggal berakhir, status aktif/masa tenggang/kedaluwarsa).
 - Inventori Bahan: tambah/ubah/nonaktifkan bahan, filter status (menipis, habis, aman, nonaktif), pencarian,
   paginasi, penyesuaian stok masuk/keluar dengan alasan wajib (`POST /ingredients/:id/adjust`), dan export CSV.
