@@ -8,12 +8,19 @@
 
 ## Staging
 Staging memakai deployment Preview Vercel dengan database terpisah dari produksi.
-1. Siapkan database staging (Neon branch atau database PostgreSQL baru). Jangan arahkan staging ke database produksi.
-2. Atur environment **Preview** di Vercel (Project → Settings → Environment Variables): `DATABASE_URL` (dan `DATABASE_URL_UNPOOLED` bila tersedia) ke database staging, `AUTH_SECRET`, `BLOB_READ_WRITE_TOKEN`, `BACKUP_ENCRYPTION_KEY` acak, serta `CRON_SECRET` acak (keduanya bisa dibuat dengan `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`). Untuk lokal, salin `.env.example` ke `.env.staging` dan isi koneksi staging.
+1. Database staging: Neon branch/database **`devoz_staging`** (produksi memakai database terpisah `production` di project Neon yang sama). Jangan arahkan staging ke database produksi.
+2. Environment **Preview** di Vercel (Project → Settings → Environment Variables) — sudah dikonfigurasi:
+   - `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, `POSTGRES_PRISMA_URL` → `devoz_staging` (target Preview saja; target Production/Development tetap ke database produksi). Aplikasi hanya membaca `DATABASE_URL`.
+   - `AUTH_SECRET` terpisah dari produksi (sesi owner staging tidak bisa dipakai di produksi dan sebaliknya).
+   - `BLOB_READ_WRITE_TOKEN`, `BACKUP_ENCRYPTION_KEY` acak, `CRON_SECRET` acak; nilai bisa dibuat dengan `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`.
+   - `VERCEL_AUTOMATION_BYPASS_SECRET` (target Preview) untuk menjalankan otomasi/E2E ke deployment Preview yang dilindungi Vercel Authentication. Hapus variabel ini bila tidak dipakai lagi.
+   - Catatan: `PGHOST`/`PGPASSWORD`/`POSTGRES_USER` dsb. bawaan integrasi Neon masih menunjuk produksi; tidak ada kode aplikasi yang membacanya (kecuali `POSTGRES_URL_NON_POOLING` di atas yang sudah diarahkan ke staging).
+   Untuk lokal, salin `.env.example` ke `.env.staging` dan isi koneksi `devoz_staging`.
 3. Jalankan migrasi ke database staging: `node --env-file=.env.staging scripts/migrate.mjs` (atau `DATABASE_URL=... node scripts/migrate.mjs`).
-4. Hubungkan CLI sekali (`vercel link --yes --project devoz-pos-web`), lalu deploy: `npm run deploy:staging` (menjalankan `vercel deploy --yes --environment preview`). Mendorong branch ke GitHub juga otomatis membuat deployment Preview. CLI mencetak URL staging.
+4. Hubungkan CLI sekali (`vercel link --yes --project devoz-pos-web`), lalu deploy: `npm run deploy:staging` (menjalankan `vercel deploy --yes --environment preview`). Mendorong branch ke GitHub juga otomatis membuat deployment Preview. CLI mencetak URL staging (`https://devoz-pos-<hash>-brainscollides-projects.vercel.app`, berubah tiap deployment).
 5. Uji asap di URL staging: buka `/login`, masuk sebagai owner, cek Ringkasan/Produk/Laporan, dan panggil `GET /api/v1/outlets` dengan token. Untuk deployment yang dilindungi, gunakan `vercel curl /login --deployment <url-staging>`.
-6. Setelah lolos, merge ke `main` untuk deploy produksi.
+6. Validasi E2E: `STAGING_URL=https://<url-preview> E2E_DB_URL=<koneksi langsung devoz_staging> VERCEL_BYPASS_SECRET=<nilai VERCEL_AUTOMATION_BYPASS_SECRET> node scripts/staging-e2e.mjs --report <berkas.json>`. Harness membuat tenant uji baru (tidak menyentuh data tenant lain), menguji pembayaran/shift/refund/laporan, sinkronisasi offline dua perangkat, inventori & modifier, audit log, lalu menulis laporan JSON. Hasil validasi terakhir: `docs/staging-validation.md`.
+7. Setelah lolos, merge ke `main` untuk deploy produksi.
 
 Catatan: Vercel Cron hanya berjalan pada deployment Production. Di staging, endpoint backup diuji manual (lihat bagian berikut).
 
