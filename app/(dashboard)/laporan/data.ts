@@ -21,6 +21,8 @@ export type DailyReport = {
     service: number;
     tax: number;
     rounding: number;
+    gross_total: number;
+    refund_total: number;
     total: number;
     transactions: number;
     items_sold: number;

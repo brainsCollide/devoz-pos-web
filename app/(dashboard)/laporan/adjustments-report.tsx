@@ -159,8 +159,9 @@ export default function AdjustmentsReportView({ report, from, to, onFromChange, 
       </section>
 
       <p className="text-[11px] text-slate-500">
-        Void, diskon, dan refund wajib disetujui karyawan owner yang aktif. Refund mencabut status lunas order sehingga
-        order tersebut tidak lagi masuk penjualan harian, dan refund tunai mengurangi kas seharusnya pada shift tempat refund dicatat.
+        Void, diskon, dan refund wajib disetujui karyawan owner yang aktif. Order yang direfund tetap dihitung pada
+        penjualan tanggal pembayarannya, sedangkan refund dikurangkan pada tanggal refund. Refund tunai wajib memakai
+        shift berjalan dan mengurangi kas seharusnya shift tersebut.
       </p>
     </div>
   );

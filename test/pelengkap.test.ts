@@ -80,6 +80,7 @@ test('refund, void terbuang, jejak penyesuaian, bahan di sync/pull, dan masa lan
   assert.equal((await pushOp('order.refund', { id: id(), orderId: oRef, employeeId: kasir.id, approvedBy: kasir.id, reason: 'salah order', method: 'cash', shiftId: shift, at: '2026-12-20T05:30:00Z' })).error, 'butuh persetujuan owner');
   assert.equal((await pushOp('order.refund', { id: id(), orderId: oRef, employeeId: kasir.id, approvedBy: boss.id, reason: '   ', method: 'cash', at })).ok, false);
   assert.equal((await pushOp('order.refund', { id: id(), orderId: oRef, employeeId: kasir.id, approvedBy: boss.id, reason: 'x', method: 'cash', shiftId: id(), at })).error, 'shift tidak ditemukan');
+  assert.equal((await pushOp('order.refund', { id: id(), orderId: oRef, employeeId: kasir.id, approvedBy: boss.id, reason: 'x', method: 'cash', at })).error, 'refund tunai wajib memakai shiftId');
   assert.equal((await pushOp('order.refund', { id: id(), orderId: oVoid, employeeId: kasir.id, approvedBy: boss.id, reason: 'x', method: 'cash', at })).error, 'hanya order lunas yang bisa direfund');
   const refundId = id();
   await send(op('order.refund', { id: refundId, orderId: oRef, employeeId: kasir.id, approvedBy: boss.id, reason: 'salah order', method: 'cash', shiftId: shift, stock: 'return', at: '2026-12-20T05:30:00Z' }));
@@ -94,10 +95,17 @@ test('refund, void terbuang, jejak penyesuaian, bahan di sync/pull, dan masa lan
   );
   await send(op('payment.add', { id: id(), orderId: oPaid, shiftId: shift, employeeId: kasir.id, method: 'qris', amount: 20000, at: '2026-12-20T06:05:00Z' }));
 
-  // laporan harian: order refund tidak dihitung sebagai penjualan, refund tampil terpisah
+  // laporan harian: order refund tetap dihitung pada tanggal penjualan, refund dikurangkan pada tanggal refund
   const daily = (await call('GET', 'reports/daily?date=2026-12-20', owner)).body;
+  assert.equal(daily.summary.gross_total, 40000);
+  assert.equal(daily.summary.refund_total, 20000);
   assert.equal(daily.summary.total, 20000);
-  assert.equal(daily.summary.transactions, 1);
+  assert.equal(daily.summary.transactions, 2);
+  assert.equal(daily.summary.items_sold, 2);
+  assert.deepEqual(daily.methods, [
+    { method: 'cash', count: 1, amount: 20000 },
+    { method: 'qris', count: 1, amount: 20000 },
+  ]);
   assert.deepEqual(daily.refunds.map((r: any) => [r.receipt_no, r.amount, r.method, r.reason, r.employee_name, r.approved_by_name]),
     [['K1-2', 20000, 'cash', 'salah order', 'Sari', 'Bos']]);
   assert.deepEqual((await call('GET', 'orders/recent', owner)).body.map((r: any) => r.receipt_no), ['K1-3']);

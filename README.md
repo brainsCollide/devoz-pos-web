@@ -3,7 +3,7 @@
 ## Jalankan
 1. `npm install`, salin `.env.example` ke `.env`, isi nilainya.
 2. Buat database `pos` di psql sebagai admin.
-3. `node --env-file=.env scripts/migrate.mjs` — membuat role `pos_app` (tanpa login, tanpa bypass RLS) bila belum ada, lalu menjalankan `db/schema.sql`, migrasi bernomor (`db/002_security.sql`), dan `db/grants.sql`. Jalankan sekali di database kosong.
+3. `node --env-file=.env scripts/migrate.mjs` — membuat role `pos_app` (tanpa login, tanpa bypass RLS) bila belum ada, menjalankan `db/schema.sql` hanya bila database masih kosong, lalu menjalankan migrasi bernomor (`db/002_security.sql` dst.) yang belum tercatat di tabel `schema_migrations`, dan selalu menerapkan ulang `db/grants.sql`. Aman dijalankan ulang: database lama di-upgrade tanpa menghapus data.
 4. `npm run dev` · tes: `npm test`
 
 ## Endpoint (/api/v1, header `Authorization: Bearer <token>`)
@@ -17,9 +17,11 @@
 - GET reports/daily?date=YYYY-MM-DD[&outlet_id=] → {date, summary, hours, methods, top_products, refunds}
   · reports/shifts?from=YYYY-MM-DD&to=YYYY-MM-DD[&outlet_id=] → {from, to, shifts, cash_movements, totals}
   · reports/adjustments?from=YYYY-MM-DD&to=YYYY-MM-DD[&outlet_id=] → {from, to, voids, discounts, refunds, totals}
-  Hanya owner (token perangkat 403). Penjualan harian = order lunas menurut pembayaran terakhir (WIB), order berstatus
-  `refunded` tidak dihitung dan refund tanggal itu tampil terpisah; kas seharusnya shift = modal awal + penerimaan tunai +
-  kas masuk − kas keluar − refund tunai; selisih kas = kas fisik − kas seharusnya, null selama shift masih berjalan.
+  Hanya owner (token perangkat 403). Penjualan harian = order yang pernah lunas (`paid` atau `refunded`) menurut
+  pembayaran terakhir (WIB): omzet tetap dihitung pada tanggal penjualan (`summary.gross_total`), lalu refund dikurangkan
+  pada tanggal refund terjadi (`summary.refund_total`, `summary.total = gross_total − refund_total`); kas seharusnya shift
+  = modal awal + penerimaan tunai + kas masuk − kas keluar − refund tunai; selisih kas = kas fisik − kas seharusnya, null
+  selama shift masih berjalan.
   Tiap baris shift memuat `cash_in`, `cash_out`, `refund_total`, `cash_refund`, sedangkan `cash_movements` memuat rincian
   kas masuk/keluar (waktu, kasir, outlet, jenis, alasan, nominal) untuk shift pada rentang tersebut. `reports/adjustments`
   adalah jejak item void (waktu, alasan, kasir, owner penyetuju), diskon order, dan refund pada rentang tanggal (WIB).
@@ -55,7 +57,8 @@ terbuang: stok dikembalikan lalu dicatat `void_discard` dengan jumlah yang sama 
 `order.refund` {id, orderId, employeeId, approvedBy, reason, method (cash|qris|transfer), shiftId?, stock? ('return'|'discard'), at}
 hanya untuk order `paid`, wajib persetujuan owner aktif; total mengikuti `orders.total`, order berubah menjadi `refunded`
 (satu kali per order), `stock: 'return'` mengembalikan stok item yang tidak di-void lewat `refund_return`.
-Refund tunai dengan `shiftId` mengurangi kas seharusnya shift tersebut.
+Refund `method: 'cash'` wajib menyertakan `shiftId` berisi shift outlet perangkat yang masih berjalan dan mengurangi kas
+seharusnya shift tersebut; refund `qris`/`transfer` boleh tanpa `shiftId`.
 
 ## Dashboard (app/)
 Daftar owner baru (`/register`), Login owner (`/login`), Ringkasan, Produk & Kategori, Varian & Tambahan, Stok Bahan, Meja, Karyawan, Laporan (penjualan harian & rekap shift), Pengaturan (outlet, pajak, struk, perangkat).

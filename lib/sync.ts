@@ -178,12 +178,14 @@ async function apply(q: Q, s: Session, { type, data: d }: Op) {
       const [emp] = await q('select id from employees where id=$1 and active', [d.employeeId]);
       need(emp, 'petugas tidak ditemukan');
       let shiftId: string | null = null;
-      if (d.shiftId) {
+      if (d.shiftId !== undefined && d.shiftId !== null) {
+        need(isUuid(d.shiftId), 'shiftId tidak valid');
         const [shift] = await q('select closed_at from shifts where id=$1 and outlet_id=$2', [d.shiftId, outlet]);
         need(shift, 'shift tidak ditemukan', 404);
         need(shift.closed_at === null, 'shift sudah ditutup', 409);
         shiftId = d.shiftId;
       }
+      need(method !== 'cash' || shiftId !== null, 'refund tunai wajib memakai shiftId');
       need(Number.isInteger(o.total) && o.total > 0, 'total order tidak valid untuk direfund', 409);
       const stock = d.stock === 'return' ? 'return' : 'discard';
       await q(`insert into refunds(tenant_id,id,order_id,outlet_id,shift_id,device_id,employee_id,approved_by,method,amount,stock,reason,created_at)
