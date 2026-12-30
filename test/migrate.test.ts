@@ -7,6 +7,7 @@ const MIGRATIONS = [
   '002_security.sql', '003_cash_movements.sql', '004_order_attribution.sql',
   '005_refund_langganan.sql', '006_roles_payments.sql', '007_refund_shift.sql',
   '008_review_guards_indexes.sql', '009_audit_logs.sql', '010_register_attempts.sql',
+  '011_idempotency_payload_hash.sql',
 ];
 
 test('migrasi: database baru mendapat skema lengkap, role pos_app, dan catatan migrasi', async () => {
@@ -55,6 +56,7 @@ test('migrasi: database lama di-upgrade tanpa menghapus data', async () => {
     alter table shifts drop column if exists device_id, drop column if exists closed_by;
     alter table payments drop column if exists device_id, drop column if exists employee_id, drop column if exists review_reason;
     alter table order_items drop column if exists voided_at, drop column if exists added_by;
+    alter table sync_ops drop column if exists payload_hash;
     drop index if exists order_items_order_idx;
     drop index if exists payments_order_idx;
     drop index if exists payments_shift_idx;
@@ -108,6 +110,7 @@ test('migrasi: database lama di-upgrade tanpa menghapus data', async () => {
   for (const [table, col] of [
     ['shifts', 'closed_by'], ['order_items', 'voided_at'], ['cash_movements', 'employee_id'],
     ['orders', 'review_flags'], ['payments', 'review_reason'], ['order_items', 'added_by'],
+    ['sync_ops', 'payload_hash'],
   ]) {
     const { rows } = await db.query<any>(
       'select 1 from information_schema.columns where table_name=$1 and column_name=$2', [table, col]);

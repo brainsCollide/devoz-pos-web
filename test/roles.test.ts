@@ -82,7 +82,7 @@ test('peran dan akses: pelayan ditolak, kasir/owner boleh; pembayaran divalidasi
   assert.equal((await push('order.create', order({ id: orderB, items: [{ id: itemB, productId: prod.id, name: 'Kopi', price: 20000, qty: 1 }] }))).ok, true);
   assert.equal((await push('payment.add', pay({ orderId: orderB, shiftId: shiftA }))).ok, true);
   assert.equal((await push('item.void', { orderId: orderB, itemId: itemB, reason: 'salah input', approvedBy: boss.id, stock: 'discard' })).ok, true);
-  assert.equal((await push('payment.add', pay({ orderId: orderB, shiftId: undefined }))).ok, true);
+  assert.equal((await push('payment.add', pay({ orderId: orderB, shiftId: undefined, method: 'qris' }))).ok, true);
 
   // order dari karyawan nonaktif ditolak
   assert.equal((await push('order.create', order({ employeeId: mantan.id }))).error, 'karyawan tidak ditemukan atau nonaktif');

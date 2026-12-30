@@ -61,7 +61,7 @@ create index audit_logs_tenant_created_idx on audit_logs(tenant_id, created_at d
 create table register_attempts(ip text primary key, count int not null default 1, window_start timestamptz not null default now());
 create table stock_movements(id bigserial primary key, tenant_id uuid not null, ingredient_id uuid not null, qty int not null, reason text not null, order_item_id uuid, created_at timestamptz not null default now(),
   foreign key(tenant_id,ingredient_id) references ingredients(tenant_id,id));
-create table sync_ops(tenant_id uuid not null, op_id uuid not null, created_at timestamptz not null default now(), primary key(tenant_id,op_id));
+create table sync_ops(tenant_id uuid not null, op_id uuid not null, payload_hash text, created_at timestamptz not null default now(), primary key(tenant_id,op_id));
 create index order_items_order_idx on order_items(tenant_id,order_id);
 create index payments_order_idx on payments(tenant_id,order_id);
 create index payments_shift_idx on payments(tenant_id,shift_id);
