@@ -6,6 +6,39 @@
 3. `node --env-file=.env scripts/migrate.mjs` — membuat role `pos_app` (tanpa login, tanpa bypass RLS) bila belum ada, menjalankan `db/schema.sql` hanya bila database masih kosong, lalu menjalankan migrasi bernomor (`db/002_security.sql` dst.) yang belum tercatat di tabel `schema_migrations`, dan selalu menerapkan ulang `db/grants.sql`. Aman dijalankan ulang: database lama di-upgrade tanpa menghapus data.
 4. `npm run dev` · tes: `npm test`
 
+## Staging
+Staging memakai deployment Preview Vercel dengan database terpisah dari produksi.
+1. Siapkan database staging (Neon branch atau database PostgreSQL baru). Jangan arahkan staging ke database produksi.
+2. Atur environment **Preview** di Vercel (Project → Settings → Environment Variables): `DATABASE_URL` (dan `DATABASE_URL_UNPOOLED` bila tersedia) ke database staging, `AUTH_SECRET`, `BLOB_READ_WRITE_TOKEN`, serta `CRON_SECRET` acak (mis. `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`). Untuk lokal, salin `.env.example` ke `.env.staging` dan isi koneksi staging.
+3. Jalankan migrasi ke database staging: `node --env-file=.env.staging scripts/migrate.mjs` (atau `DATABASE_URL=... node scripts/migrate.mjs`).
+4. Hubungkan CLI sekali (`vercel link --yes --project devoz-pos-web`), lalu deploy: `npm run deploy:staging` (menjalankan `vercel deploy --yes --environment preview`). Mendorong branch ke GitHub juga otomatis membuat deployment Preview. CLI mencetak URL staging.
+5. Uji asap di URL staging: buka `/login`, masuk sebagai owner, cek Ringkasan/Produk/Laporan, dan panggil `GET /api/v1/outlets` dengan token. Untuk deployment yang dilindungi, gunakan `vercel curl /login --deployment <url-staging>`.
+6. Setelah lolos, merge ke `main` untuk deploy produksi.
+
+Catatan: Vercel Cron hanya berjalan pada deployment Production. Di staging, endpoint backup diuji manual (lihat bagian berikut).
+
+## Backup & pemulihan database
+Backup menyimpan **data** seluruh tabel `public` dalam JSON + checksum SHA-256; skema tidak ikut disimpan karena pemulihan menjalankan migrasi lokal lebih dulu. Pulihkan dengan kode yang migrasinya sama dengan saat backup dibuat. Backup memuat hash password/PIN dan token perangkat, jadi simpan privat dan jangan commit (`backups/` sudah diabaikan git).
+
+### Otomatis (Vercel Cron)
+- `vercel.json` menjadwalkan `GET /api/cron/backup` setiap hari pukul 01.00 WIB (`0 18 * * *` UTC).
+- Endpoint mewajibkan header `Authorization: Bearer <CRON_SECRET>` (Vercel mengirimnya otomatis bila env `CRON_SECRET` diatur). Tanpa `CRON_SECRET` endpoint mengembalikan 503; token salah 401.
+- Backup disimpan sebagai blob **private** di Vercel Blob dengan nama `backups/devoz-pos-<UTC>.json`. Env yang dibutuhkan: `CRON_SECRET`, `DATABASE_URL` (atau `DATABASE_URL_UNPOOLED`/`BACKUP_DATABASE_URL`, diutamakan koneksi langsung), `BLOB_READ_WRITE_TOKEN`.
+- Cron baru aktif setelah deployment Production berisi konfigurasi ini. Menguji manual di staging: `vercel curl /api/cron/backup --deployment <url-staging> -- --header "Authorization: Bearer $CRON_SECRET"` → respons `{ok:true, pathname, tables, rows, bytes}`.
+- Unduh berkas dari Vercel Dashboard → Storage → Blob untuk arsip di luar Vercel atau untuk dipulihkan.
+
+### Manual
+`node --env-file=.env scripts/backup.mjs --out backups/devoz-pos-manual.json` (atau `npm run db:backup -- --out ...`; tanpa `--out` menulis ke `backups/devoz-pos-<UTC>.json` dengan izin 600). Koneksi diambil dari `BACKUP_DATABASE_URL`, lalu `DATABASE_URL_UNPOOLED`, `POSTGRES_URL_NON_POOLING`, `DATABASE_URL`.
+
+### Uji pulihkan backup
+`npm test` menjalankan `test/backup.test.ts` (atau `npm run test:backup`): dump lalu restore ke database kosong, membandingkan seluruh tabel dan checksum, memastikan foreign key serta sequence (`audit_logs`, `stock_movements`) melanjutkan id terakhir, menolak target berisi data tanpa `--force`, menolak checksum palsu, dan menguji auth endpoint cron serta path unggahan.
+
+Langkah manual ke database pemulihan/staging:
+1. Siapkan database kosong (boleh sudah dimigrasi selama belum ada data). Jangan gunakan database produksi sebagai target.
+2. `RESTORE_DATABASE_URL="postgres://..." node scripts/restore.mjs backups/devoz-pos-<UTC>.json` (atau `npm run db:restore -- backups/devoz-pos-<UTC>.json`). Script memverifikasi checksum, menjalankan migrasi, mengosongkan tabel, mengimpor data sesuai urutan foreign key, lalu menyetel ulang sequence.
+3. Target yang berisi data ditolak; pakai `--force` hanya bila yakin ingin menimpanya.
+4. Verifikasi hasil: login owner di dashboard, cek Ringkasan/Produk/Laporan, lalu `npm run db:migrate` untuk memastikan tidak ada migrasi tertunda.
+
 ## Endpoint (/api/v1, header `Authorization: Bearer <token>`)
 - POST auth/register {email,password,business} · auth/login · auth/change-password {currentPassword,newPassword} · auth/logout-all
   Register dibatasi 5 percobaan per IP per 15 menit (IP dari header `x-forwarded-for`/`x-real-ip`; percobaan gagal tetap dihitung).
