@@ -7,7 +7,10 @@
 4. `npm run dev` · tes: `npm test`
 
 ## Endpoint (/api/v1, header `Authorization: Bearer <token>`)
-- POST auth/register {email,password,business} · auth/login
+- POST auth/register {email,password,business} · auth/login · auth/change-password {currentPassword,newPassword} · auth/logout-all
+  Register dibatasi 5 percobaan per IP per 15 menit (IP dari header `x-forwarded-for`/`x-real-ip`; percobaan gagal tetap dihitung).
+  Ganti password memverifikasi password lama lalu menaikkan `token_version`: semua sesi lama dicabut dan respons berisi token
+  baru agar sesi yang sedang dipakai tetap masuk. `logout-all` mencabut semua sesi owner.
 - GET/POST categories, products, tables, ingredients, employees, modifier-groups, modifiers · PUT/DELETE {resource}/:id (DELETE = nonaktifkan)
 - PUT products/:id/recipe {items:[{ingredient_id,qty}]} · POST ingredients/:id/adjust {qty,reason}
 - modifier-groups: {name, min_select, max_select} (varian = 1..1, tambahan = 0..N) · modifiers: {group_id, name, price}
@@ -31,6 +34,9 @@
   `payments` memuat pembayaran yang sudah diterima tetapi tertahan (`review_reason`: order sudah dibayar lunas/dibatalkan/direfund
   atau shift sudah ditutup); `orders` memuat order bertanda (`review_flags`: harga beda dari menu atau varian melanggar min/maks).
   Pembayaran tertahan tetap tersimpan di `payments`, tetapi tidak mengubah status order, kas shift, maupun laporan penjualan.
+- Jejak audit owner tersimpan di `audit_logs` (pelaku: user id + email): penyesuaian stok (`ingredients/:id/adjust`),
+  perubahan harga produk/pilihan (`product.price`, `modifier.price`), dan perubahan pajak outlet (`outlet.tax`)
+  hanya dicatat bila nilainya benar-benar berubah.
 - GET subscription → {plan, until, grace_until, grace_days, state: active|grace|expired, days_left}. Tenant baru mendapat
   14 hari; setelah `until` masih ada masa tenggang 7 hari. Selama `expired`, POST sync/push ditolak 402 (transaksi offline
   tetap di perangkat). sync/pull ikut mengirim `subscription` agar aplikasi kasir bisa menampilkan peringatan.
@@ -94,7 +100,12 @@ Sudah tersambung ke API:
 - Perlu Ditinjau (`/perlu-ditinjau`): daftar pembayaran yang sudah diterima tetapi tertahan (order lunas/batal/refund atau
   shift tutup) dan order yang harganya berbeda dari menu atau variannya melanggar min/maks, lengkap dengan alasan dan nominal
   (`GET /reviews`).
-- Pengaturan Outlet menampilkan kartu langganan (paket, tanggal berakhir, status aktif/masa tenggang/kedaluwarsa).
+- Pengaturan Outlet menampilkan kartu langganan (paket, tanggal berakhir, status aktif/masa tenggang/kedaluwarsa) dan tab
+  Akun & Keamanan untuk ganti password serta tombol "Keluar dari semua sesi".
+- Notifikasi di header dihitung dari jumlah bahan aktif yang stoknya menipis (stok ≤ minimum) ditambah jumlah catatan
+  Perlu Ditinjau (pembayaran tertahan + order bertanda); panelnya menautkan ke Inventori Bahan dan Perlu Ditinjau.
+- Semua halaman dashboard memakai loading skeleton (`app/(dashboard)/loading.tsx`), error boundary (`app/(dashboard)/error.tsx`),
+  dan komponen empty state bersama; halaman auth memakai `app/loading.tsx` dan `app/error.tsx`.
 - Inventori Bahan: tambah/ubah/nonaktifkan bahan, filter status (menipis, habis, aman, nonaktif), pencarian,
   paginasi, penyesuaian stok masuk/keluar dengan alasan wajib (`POST /ingredients/:id/adjust`), dan export CSV.
   Stok dihitung dari jumlah `stock_movements` per bahan; status menipis bila stok ≤ `min_qty`.

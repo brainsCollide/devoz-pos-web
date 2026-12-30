@@ -2,6 +2,28 @@ export function Icon({ name, className = '' }: { name: string; className?: strin
   return <span aria-hidden className={`material-symbols-outlined !text-[18px] !leading-none ${className}`}>{name}</span>;
 }
 
+export function EmptyState({ icon, title, desc, action }: { icon: string; title: string; desc: string; action?: React.ReactNode }) {
+  return (
+    <div className="grid place-items-center gap-1 px-4 py-10 text-center">
+      <Icon name={icon} className="!text-[32px] text-slate-300" />
+      <p className="font-semibold">{title}</p>
+      <p className="max-w-sm text-xs leading-relaxed text-slate-500">{desc}</p>
+      {action}
+    </div>
+  );
+}
+
+export function ErrorState({ title, message, onRetry, retryLabel = 'Coba Lagi' }: { title: string; message: string; onRetry?: () => void; retryLabel?: string }) {
+  return (
+    <div role="alert" className="card mx-auto mt-6 grid max-w-md place-items-center gap-1 p-6 text-center">
+      <Icon name="cloud_off" className="!text-[32px] text-slate-400" />
+      <h1 className="mt-1 text-base font-bold">{title}</h1>
+      <p className="text-xs leading-relaxed text-slate-500">{message}</p>
+      {onRetry && <button type="button" onClick={onRetry} className="btn-primary mt-3">{retryLabel}</button>}
+    </div>
+  );
+}
+
 export function PageHeader({ title, desc, children }: { title: string; desc: string; children?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">

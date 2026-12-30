@@ -26,9 +26,15 @@ export async function POST(req: Request) {
   }
   if (!business) return NextResponse.json({ error: 'nama usaha wajib diisi' }, { status: 400 });
 
+  const forwardedFor = req.headers.get('x-forwarded-for');
+  const realIp = req.headers.get('x-real-ip');
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (forwardedFor) headers['x-forwarded-for'] = forwardedFor;
+  if (realIp) headers['x-real-ip'] = realIp;
+
   const res = await handle(new Request(new URL('/api/v1/auth/register', req.url), {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers,
     body: JSON.stringify({ email, password, business }),
   }));
   const data = await res.json().catch(() => ({})) as { token?: unknown; error?: unknown };
