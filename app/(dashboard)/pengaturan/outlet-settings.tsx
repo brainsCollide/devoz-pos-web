@@ -5,6 +5,7 @@ import { Badge, Icon, Item, PageHeader } from '../../../components/ui';
 import { formatRupiah } from '../../../lib/format';
 import { calcOrderTotals } from '../../../lib/totals';
 import type { Device, Outlet } from '../../../lib/dashboard-types';
+import AccountSettings from './account-settings';
 import { createDevice, deactivateDevice, saveOutlet } from './actions';
 
 const TABS = [
@@ -12,6 +13,7 @@ const TABS = [
   { id: 'pajak', label: 'Pajak & Service' },
   { id: 'struk', label: 'Struk & Nota' },
   { id: 'perangkat', label: 'Perangkat POS' },
+  { id: 'keamanan', label: 'Akun & Keamanan' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -45,7 +47,7 @@ function Toggle({ name, sub, checked, onChange }: { name: string; sub: string; c
   );
 }
 
-export default function OutletSettings({ outlet, devices }: { outlet: Outlet; devices: Device[] }) {
+export default function OutletSettings({ outlet, devices, email }: { outlet: Outlet; devices: Device[]; email: string }) {
   const router = useRouter();
 
   const [tab, setTab] = useState<TabId>('profil');
@@ -216,7 +218,7 @@ export default function OutletSettings({ outlet, devices }: { outlet: Outlet; de
       </div>
 
       <div id="settings-panel" role="tabpanel" aria-labelledby={`settings-tab-${tab}`}>
-        <form className="card max-w-3xl p-4" hidden={tab === 'perangkat'} onSubmit={onSubmit} noValidate>
+        <form className="card max-w-3xl p-4" hidden={tab === 'perangkat' || tab === 'keamanan'} onSubmit={onSubmit} noValidate>
           <div hidden={tab !== 'profil'}>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Nama Outlet" hint="Tampil di aplikasi kasir, struk, dan header dashboard." wide>
@@ -365,6 +367,8 @@ export default function OutletSettings({ outlet, devices }: { outlet: Outlet; de
             </section>
           </div>
         )}
+
+        {tab === 'keamanan' && <AccountSettings email={email} />}
       </div>
     </>
   );

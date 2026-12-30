@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Icon, Item, PageHeader, Stats, Table } from '../../../components/ui';
+import { Badge, EmptyState, Icon, Item, PageHeader, Stats, Table } from '../../../components/ui';
 import { EMPLOYEE_ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS } from '../../../lib/employees';
 import type { Employee, EmployeeRole } from '../../../lib/dashboard-types';
 import { setEmployeeActive } from './actions';
@@ -116,19 +116,19 @@ export default function EmployeesView({ employees }: { employees: Employee[] }) 
           )}
 
           {filtered.length === 0 ? (
-            <div className="grid place-items-center gap-1 border-t border-slate-100 px-4 py-10 text-center">
-              <Icon name="group" className="!text-[32px] text-slate-300" />
-              <p className="font-semibold">{employees.length === 0 ? 'Belum ada karyawan' : 'Tidak ada karyawan yang cocok'}</p>
-              <p className="max-w-sm text-xs leading-relaxed text-slate-500">
-                {employees.length === 0
+            <div className="border-t border-slate-100">
+              <EmptyState
+                icon="group"
+                title={employees.length === 0 ? 'Belum ada karyawan' : 'Tidak ada karyawan yang cocok'}
+                desc={employees.length === 0
                   ? 'Tambahkan karyawan pertama beserta peran dan PIN kasir agar bisa masuk ke aplikasi kasir.'
                   : 'Ubah kata kunci pencarian atau pilih filter lain.'}
-              </p>
-              {employees.length === 0 && (
-                <button type="button" className="btn-primary mt-2" onClick={() => setForm({ employee: null })}>
-                  <Icon name="person_add" />Tambah Karyawan
-                </button>
-              )}
+                action={employees.length === 0 ? (
+                  <button type="button" className="btn-primary mt-2" onClick={() => setForm({ employee: null })}>
+                    <Icon name="person_add" />Tambah Karyawan
+                  </button>
+                ) : undefined}
+              />
             </div>
           ) : (
             <>

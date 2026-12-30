@@ -6,7 +6,7 @@ import { migrate } from '../scripts/migrate.mjs';
 const MIGRATIONS = [
   '002_security.sql', '003_cash_movements.sql', '004_order_attribution.sql',
   '005_refund_langganan.sql', '006_roles_payments.sql', '007_refund_shift.sql',
-  '008_review_guards_indexes.sql',
+  '008_review_guards_indexes.sql', '009_audit_logs.sql', '010_register_attempts.sql',
 ];
 
 test('migrasi: database baru mendapat skema lengkap, role pos_app, dan catatan migrasi', async () => {
@@ -19,7 +19,7 @@ test('migrasi: database baru mendapat skema lengkap, role pos_app, dan catatan m
   const { rows: applied } = await db.query<any>('select id from schema_migrations order by id');
   assert.deepEqual(applied.map((r) => r.id), [...MIGRATIONS, 'schema.sql'].sort());
 
-  for (const t of ['refunds', 'cash_movements', 'login_attempts']) {
+  for (const t of ['refunds', 'cash_movements', 'login_attempts', 'audit_logs', 'register_attempts']) {
     const { rows } = await db.query<any>("select to_regclass('public.' || $1) as name", [t]);
     assert.equal(rows[0].name, t, `tabel ${t} harus ada`);
   }
@@ -42,10 +42,12 @@ test('migrasi: database baru mendapat skema lengkap, role pos_app, dan catatan m
 test('migrasi: database lama di-upgrade tanpa menghapus data', async () => {
   const db = new PGlite();
   await db.exec(await readFile('db/schema.sql', 'utf8'));
-  // Kembalikan skema ke bentuk lama: tanpa tabel/kolom yang ditambahkan migrasi 002-007
+  // Kembalikan skema ke bentuk lama: tanpa tabel/kolom yang ditambahkan migrasi 002-010
   await db.exec(`
     drop table if exists refunds cascade;
     drop table if exists cash_movements cascade;
+    drop table if exists audit_logs cascade;
+    drop table if exists register_attempts cascade;
     alter table users drop column if exists token_version;
     alter table tenants drop column if exists plan, drop column if exists subscription_until;
     alter table orders drop column if exists order_type, drop column if exists discount_approved_by, drop column if exists device_id;
@@ -91,10 +93,18 @@ test('migrasi: database lama di-upgrade tanpa menghapus data', async () => {
   assert.deepEqual((await db.query<any>('select device_id, employee_id from payments where id=$1', [payId])).rows,
     [{ device_id: null, employee_id: null }]);
 
-  for (const t of ['refunds', 'cash_movements', 'login_attempts']) {
+  for (const t of ['refunds', 'cash_movements', 'login_attempts', 'audit_logs', 'register_attempts']) {
     const { rows } = await db.query<any>("select to_regclass('public.' || $1) as name", [t]);
     assert.equal(rows[0].name, t, `tabel ${t} harus dibuat oleh migrasi`);
   }
+  for (const index of ['audit_logs_tenant_created_idx']) {
+    const { rows } = await db.query<any>("select 1 from pg_indexes where schemaname='public' and indexname=$1", [index]);
+    assert.equal(rows.length, 1, `index ${index} harus dibuat oleh migrasi`);
+  }
+  const { rows: auditPolicies } = await db.query<any>(
+    "select 1 from pg_policies where schemaname='public' and tablename='audit_logs' and policyname='iso'",
+  );
+  assert.equal(auditPolicies.length, 1, 'RLS audit_logs harus aktif dari migrasi');
   for (const [table, col] of [
     ['shifts', 'closed_by'], ['order_items', 'voided_at'], ['cash_movements', 'employee_id'],
     ['orders', 'review_flags'], ['payments', 'review_reason'], ['order_items', 'added_by'],

@@ -52,6 +52,13 @@ create table refunds(tenant_id uuid not null, id uuid not null, order_id uuid no
   primary key(tenant_id,id), unique(tenant_id,order_id), constraint refunds_cash_shift_check check(method <> 'cash' or shift_id is not null), foreign key(tenant_id,order_id) references orders(tenant_id,id), foreign key(tenant_id,outlet_id) references outlets(tenant_id,id),
   foreign key(tenant_id,shift_id) references shifts(tenant_id,id), foreign key(tenant_id,employee_id) references employees(tenant_id,id), foreign key(tenant_id,approved_by) references employees(tenant_id,id));
 create index refunds_outlet_idx on refunds(tenant_id,outlet_id,created_at);
+-- Jejak audit owner: siapa menyesuaikan stok, mengubah harga produk/pilihan, dan mengubah pajak outlet.
+create table audit_logs(id bigserial primary key, tenant_id uuid not null references tenants, actor_user_id uuid references users(id),
+  actor_email text not null, action text not null check(action in('stock.adjust','product.price','modifier.price','outlet.tax')),
+  entity text not null, entity_id uuid not null, details jsonb not null default '{}'::jsonb, created_at timestamptz not null default now());
+create index audit_logs_tenant_created_idx on audit_logs(tenant_id, created_at desc);
+-- Batas percobaan pendaftaran akun owner per alamat IP.
+create table register_attempts(ip text primary key, count int not null default 1, window_start timestamptz not null default now());
 create table stock_movements(id bigserial primary key, tenant_id uuid not null, ingredient_id uuid not null, qty int not null, reason text not null, order_item_id uuid, created_at timestamptz not null default now(),
   foreign key(tenant_id,ingredient_id) references ingredients(tenant_id,id));
 create table sync_ops(tenant_id uuid not null, op_id uuid not null, created_at timestamptz not null default now(), primary key(tenant_id,op_id));
@@ -65,7 +72,7 @@ create index orders_outlet_created_idx on orders(tenant_id,outlet_id,created_at)
 create unique index shifts_open_device_uidx on shifts(tenant_id,device_id) where closed_at is null;
 
 do $$ declare t text; begin
-  foreach t in array array['outlets','employees','categories','products','dining_tables','ingredients','recipes','shifts','cash_movements','orders','order_items','payments','stock_movements','sync_ops','modifier_groups','modifiers','product_groups','modifier_recipes','order_item_modifiers','refunds'] loop
+  foreach t in array array['outlets','employees','categories','products','dining_tables','ingredients','recipes','shifts','cash_movements','orders','order_items','payments','stock_movements','sync_ops','modifier_groups','modifiers','product_groups','modifier_recipes','order_item_modifiers','refunds','audit_logs'] loop
     execute format('alter table %I enable row level security', t);
     execute format('create policy iso on %I using (tenant_id = nullif(current_setting(''app.tenant'',true),'''')::uuid)', t);
   end loop;

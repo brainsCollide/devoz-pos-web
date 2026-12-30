@@ -20,8 +20,25 @@ const RES: Record<string, { table: string; cols: string[] }> = {
 };
 const EMP = 'id,name,role,active';
 const TBL = 'id,outlet_id,area,name,active';
+const REGISTER_LIMIT = 5;
 
-async function crud(q: Q, s: Session, method: string, name: string, id: string | undefined, body: any) {
+type Actor = { id: string; email: string };
+
+async function audit(q: Q, tenant: string, actor: Actor, action: string, entity: string, entityId: string, details: Record<string, unknown>) {
+  await q(
+    'insert into audit_logs(tenant_id, actor_user_id, actor_email, action, entity, entity_id, details) values($1,$2,$3,$4,$5,$6,$7::jsonb)',
+    [tenant, actor.id, actor.email, action, entity, entityId, JSON.stringify(details)],
+  );
+}
+
+/** IP klien dari header proxy (Vercel mengisi x-forwarded-for); dipakai untuk membatasi percobaan register. */
+export function clientIp(req: Request) {
+  const forwarded = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  const ip = forwarded || req.headers.get('x-real-ip')?.trim();
+  return ip ? ip.slice(0, 100) : 'unknown';
+}
+
+async function crud(q: Q, s: Session, actor: Actor, method: string, name: string, id: string | undefined, body: any) {
   const r = RES[name];
   const out = name === 'employees' ? EMP : name === 'tables' ? TBL : '*';
   if (method === 'GET') {
@@ -71,15 +88,31 @@ async function crud(q: Q, s: Session, method: string, name: string, id: string |
     return row;
   }
   need(method === 'PUT' && id, 'metode tidak didukung', 405);
+  const tracksPrice = (name === 'products' || name === 'modifiers') && body.price !== undefined;
+  const before = tracksPrice ? (await q(`select price, name from ${r.table} where id=$1`, [id]))[0] : null;
   const [row] = await q(`update ${r.table} set ${cols.map((c, i) => `${c}=$${i + 2}`)} where id=$1 returning ${out}`, [id, ...vals]);
   need(row, 'tidak ditemukan', 404);
+  if (before && Number(before.price) !== Number(row.price)) {
+    const isProduct = name === 'products';
+    await audit(q, s.t, actor, isProduct ? 'product.price' : 'modifier.price', isProduct ? 'product' : 'modifier', id, {
+      name: row.name ?? before.name,
+      from: Number(before.price),
+      to: Number(row.price),
+    });
+  }
   return row;
 }
 
-async function route(method: string, path: string[], s: Session | null, body: any, url: URL): Promise<unknown> {
+async function route(method: string, path: string[], s: Session | null, body: any, url: URL, ip: string): Promise<unknown> {
   const [a, id, sub] = path;
 
   if (method === 'POST' && a === 'auth' && id === 'register') {
+    // di-commit dulu, supaya percobaan gagal pun terhitung per IP
+    const [attempt] = await tx(null, (q) => q(`insert into register_attempts as r (ip) values($1) on conflict(ip) do update set
+      count = case when r.window_start < now() - interval '15 minutes' then 1 else r.count + 1 end,
+      window_start = case when r.window_start < now() - interval '15 minutes' then now() else r.window_start end
+      returning count`, [ip]));
+    need(attempt.count <= REGISTER_LIMIT, 'terlalu banyak percobaan pendaftaran, coba lagi 15 menit lagi', 429);
     const email = String(body.email ?? '').trim().toLowerCase();
     const business = String(body.business ?? '').trim();
     need(email && typeof body.password === 'string' && body.password.length >= 8 && business, 'email, password (min 8), business wajib');
@@ -132,11 +165,24 @@ async function route(method: string, path: string[], s: Session | null, body: an
     throw new HttpError(403, 'tidak diizinkan untuk perangkat');
   }
 
-    const [user] = await tx(null, (q) => q('select token_version from users where id=$1 and tenant_id=$2', [s.u, s.t]));
+    const [user] = await tx(null, (q) => q('select token_version, email from users where id=$1 and tenant_id=$2', [s.u, s.t]));
   need(user && user.token_version === s.v, 'sesi berakhir, silakan login lagi', 401);
+  const actor: Actor = { id: s.u!, email: user.email };
   if (method === 'POST' && a === 'auth' && id === 'logout-all') {
     await tx(null, (q) => q('update users set token_version = token_version + 1 where id=$1', [s.u]));
     return { ok: true };
+  }
+  if (method === 'POST' && a === 'auth' && id === 'change-password') {
+    const current = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+    const next = typeof body.newPassword === 'string' ? body.newPassword : '';
+    need(current && current.length <= 200, 'password saat ini wajib diisi');
+    need(next.length >= 8 && next.length <= 200, 'password baru minimal 8 karakter');
+    need(next !== current, 'password baru harus berbeda dari password saat ini');
+    const [row] = await tx(null, (q) => q('select id, password_hash from users where id=$1 and tenant_id=$2', [s.u, s.t]));
+    need(row && check(current, row.password_hash), 'password saat ini salah');
+    // token_version naik: semua sesi lain langsung berakhir, sesi ini lanjut dengan token baru
+    const [updated] = await tx(null, (q) => q('update users set password_hash=$2, token_version = token_version + 1 where id=$1 returning token_version', [row.id, hash(next)]));
+    return { token: sign({ t: s.t, role: 'owner', u: s.u, v: updated.token_version }, 7) };
   }
 
   return tx(s.t, async (q) => {
@@ -149,8 +195,15 @@ async function route(method: string, path: string[], s: Session | null, body: an
       need(method === 'PUT' && id, 'metode tidak didukung', 405);
       const cols = ['name', 'service_bp', 'tax_bp', 'tax_inclusive', 'round_to', 'receipt_footer'].filter((c) => body[c] !== undefined);
       need(cols.length, 'tidak ada data');
+      const [before] = await q('select tax_bp, tax_inclusive from outlets where id=$1', [id]);
       const [row] = await q(`update outlets set ${cols.map((c, i) => `${c}=$${i + 2}`)} where id=$1 returning *`, [id, ...cols.map((c) => body[c])]);
       need(row, 'tidak ditemukan', 404);
+      if (before && (Number(before.tax_bp) !== Number(row.tax_bp) || before.tax_inclusive !== row.tax_inclusive)) {
+        await audit(q, s.t, actor, 'outlet.tax', 'outlet', id, {
+          tax_bp: { from: Number(before.tax_bp), to: Number(row.tax_bp) },
+          tax_inclusive: { from: before.tax_inclusive, to: row.tax_inclusive },
+        });
+      }
       return row;
     }
     if (a === 'devices') {
@@ -181,6 +234,7 @@ async function route(method: string, path: string[], s: Session | null, body: an
         'qty (bilangan bulat ≠ 0) dan reason (maks. 200 karakter) wajib',
       );
       await q('insert into stock_movements(tenant_id,ingredient_id,qty,reason) values($1,$2,$3,$4)', [s.t, id, body.qty, reason]);
+      await audit(q, s.t, actor, 'stock.adjust', 'ingredient', id!, { qty: body.qty, reason });
       return { ok: true };
     }
     if (a === 'product-groups' && method === 'GET') {
@@ -216,7 +270,7 @@ async function route(method: string, path: string[], s: Session | null, body: an
       throw new HttpError(404, 'tidak ditemukan');
     }
     need(RES[a], 'tidak ditemukan', 404);
-    return crud(q, s, method, a, id, body);
+    return crud(q, s, actor, method, a, id, body);
   });
 }
 
@@ -231,7 +285,7 @@ export async function handle(req: Request): Promise<Response> {
       try { body = JSON.parse(text || '{}'); } catch { throw new HttpError(400, 'JSON tidak valid'); }
     }
     need(body && typeof body === 'object', 'body tidak valid');
-    return Response.json(await route(req.method, path, s, body, url));
+    return Response.json(await route(req.method, path, s, body, url, clientIp(req)));
   } catch (e: any) {
     if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status });
     if (e?.code === '23505') return Response.json({ error: 'data bentrok dengan data yang sudah ada (mis. SKU sudah dipakai)' }, { status: 400 });

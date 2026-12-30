@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Icon, PageHeader, Stats } from '../../../components/ui';
+import { Badge, EmptyState, Icon, PageHeader, Stats } from '../../../components/ui';
 import { areaLabel, summarizeAreas } from '../../../lib/tables';
 import type { DiningTable, Outlet } from '../../../lib/dashboard-types';
 import { setTableActive } from './actions';
@@ -124,20 +124,18 @@ export default function TablesView({
         )}
 
         {filtered.length === 0 ? (
-          <div className="grid place-items-center gap-1 px-4 py-10 text-center">
-            <Icon name="table_restaurant" className="!text-[32px] text-slate-300" />
-            <p className="font-semibold">{tables.length === 0 ? 'Belum ada meja' : 'Tidak ada meja yang cocok'}</p>
-            <p className="max-w-sm text-xs leading-relaxed text-slate-500">
-              {tables.length === 0
-                ? 'Tambahkan meja pertama beserta area dan outletnya agar muncul di aplikasi kasir.'
-                : 'Ubah kata kunci pencarian atau pilih area lain.'}
-            </p>
-            {tables.length === 0 && (
+          <EmptyState
+            icon="table_restaurant"
+            title={tables.length === 0 ? 'Belum ada meja' : 'Tidak ada meja yang cocok'}
+            desc={tables.length === 0
+              ? 'Tambahkan meja pertama beserta area dan outletnya agar muncul di aplikasi kasir.'
+              : 'Ubah kata kunci pencarian atau pilih area lain.'}
+            action={tables.length === 0 ? (
               <button type="button" className="btn-primary mt-2" onClick={() => setForm({ table: null })}>
                 <Icon name="add" />Tambah Meja
               </button>
-            )}
-          </div>
+            ) : undefined}
+          />
         ) : (
           <>
             <div className="grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">

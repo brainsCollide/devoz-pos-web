@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Badge, Icon, Item, PageHeader, Stats, Table } from '../../../components/ui';
+import { Badge, EmptyState, Icon, Item, PageHeader, Stats, Table } from '../../../components/ui';
 import type { Category, Ingredient, ModifierGroup, Product, ProductGroup, RecipeItem } from '../../../lib/dashboard-types';
 import { formatRupiah } from '../../../lib/format';
 import { groupKind } from '../../../lib/modifiers';
@@ -141,19 +141,19 @@ export default function ProductsView({
         )}
 
         {filtered.length === 0 ? (
-          <div className="grid place-items-center gap-1 border-t border-slate-100 px-4 py-10 text-center">
-            <Icon name="restaurant_menu" className="!text-[32px] text-slate-300" />
-            <p className="font-semibold">{products.length === 0 ? 'Belum ada produk' : 'Tidak ada produk yang cocok'}</p>
-            <p className="max-w-sm text-xs leading-relaxed text-slate-500">
-              {products.length === 0
+          <div className="border-t border-slate-100">
+            <EmptyState
+              icon="restaurant_menu"
+              title={products.length === 0 ? 'Belum ada produk' : 'Tidak ada produk yang cocok'}
+              desc={products.length === 0
                 ? 'Tambahkan produk pertama agar katalog muncul di aplikasi kasir.'
                 : 'Ubah kata kunci pencarian atau pilih kategori lain.'}
-            </p>
-            {products.length === 0 && (
-              <button type="button" className="btn-primary mt-2" onClick={() => setForm({ product: null })}>
-                <Icon name="add" />Tambah Produk
-              </button>
-            )}
+              action={products.length === 0 ? (
+                <button type="button" className="btn-primary mt-2" onClick={() => setForm({ product: null })}>
+                  <Icon name="add" />Tambah Produk
+                </button>
+              ) : undefined}
+            />
           </div>
         ) : (
           <>

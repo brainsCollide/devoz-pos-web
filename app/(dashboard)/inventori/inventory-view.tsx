@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Icon, Item, PageHeader, Stats, Table, type Tone } from '../../../components/ui';
+import { Badge, EmptyState, Icon, Item, PageHeader, Stats, Table, type Tone } from '../../../components/ui';
 import { downloadCsv } from '../../../lib/csv';
 import type { Ingredient } from '../../../lib/dashboard-types';
 import { formatStock, isLowStock, isOutOfStock } from '../../../lib/inventory';
@@ -137,19 +137,19 @@ export default function InventoryView({ ingredients }: { ingredients: Ingredient
         )}
 
         {filtered.length === 0 ? (
-          <div className="grid place-items-center gap-1 border-t border-slate-100 px-4 py-10 text-center">
-            <Icon name="inventory_2" className="!text-[32px] text-slate-300" />
-            <p className="font-semibold">{ingredients.length === 0 ? 'Belum ada bahan baku' : 'Tidak ada bahan yang cocok'}</p>
-            <p className="max-w-sm text-xs leading-relaxed text-slate-500">
-              {ingredients.length === 0
+          <div className="border-t border-slate-100">
+            <EmptyState
+              icon="inventory_2"
+              title={ingredients.length === 0 ? 'Belum ada bahan baku' : 'Tidak ada bahan yang cocok'}
+              desc={ingredients.length === 0
                 ? 'Tambahkan bahan pertama agar stok dan resep produk bisa dicatat.'
                 : 'Ubah kata kunci pencarian atau pilih filter lain.'}
-            </p>
-            {ingredients.length === 0 && (
-              <button type="button" className="btn-primary mt-2" onClick={() => setForm({ ingredient: null })}>
-                <Icon name="add" />Tambah Bahan
-              </button>
-            )}
+              action={ingredients.length === 0 ? (
+                <button type="button" className="btn-primary mt-2" onClick={() => setForm({ ingredient: null })}>
+                  <Icon name="add" />Tambah Bahan
+                </button>
+              ) : undefined}
+            />
           </div>
         ) : (
           <>

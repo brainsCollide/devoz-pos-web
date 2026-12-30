@@ -1,6 +1,9 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { ApiError, ownerApi } from '../../../lib/server-api';
+import { EMAIL_COOKIE, SESSION_COOKIE, sessionCookieOptions } from '../../../lib/session';
 import { isUuid } from '../../../lib/validate';
 import type { ActionResult, DeviceToken, Outlet, OutletInput } from '../../../lib/dashboard-types';
 
@@ -68,4 +71,42 @@ export async function deactivateDevice(id: string): Promise<ActionResult> {
     if (e instanceof ApiError) return { ok: false, error: e.message };
     throw e;
   }
+}
+
+export async function changePassword(input: { currentPassword: string; newPassword: string }): Promise<ActionResult> {
+  if (!input || typeof input !== 'object') return { ok: false, error: 'Data tidak valid.' };
+  const currentPassword = typeof input.currentPassword === 'string' ? input.currentPassword : '';
+  const newPassword = typeof input.newPassword === 'string' ? input.newPassword : '';
+  if (!currentPassword) return { ok: false, error: 'Password saat ini wajib diisi.' };
+  if (currentPassword.length > 200) return { ok: false, error: 'Password saat ini tidak valid.' };
+  if (newPassword.length < 8) return { ok: false, error: 'Password baru minimal 8 karakter.' };
+  if (newPassword.length > 200) return { ok: false, error: 'Password baru maksimal 200 karakter.' };
+  if (newPassword === currentPassword) return { ok: false, error: 'Password baru harus berbeda dari password saat ini.' };
+  try {
+    const data = await ownerApi<{ token: string }>('auth/change-password', {
+      method: 'POST',
+      body: { currentPassword, newPassword },
+    });
+    // API menaikkan token_version; token baru menjaga sesi ini tetap masuk, sesi lain langsung dicabut
+    const store = await cookies();
+    store.set(SESSION_COOKIE, data.token, sessionCookieOptions());
+    return { ok: true, data: null };
+  } catch (e) {
+    if (e instanceof ApiError) return { ok: false, error: e.message };
+    throw e;
+  }
+}
+
+export async function logoutAll(): Promise<ActionResult> {
+  try {
+    await ownerApi('auth/logout-all', { method: 'POST' });
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e;
+    return { ok: false, error: e.message };
+  }
+  const store = await cookies();
+  const opts = { ...sessionCookieOptions(), maxAge: 0 };
+  store.set(SESSION_COOKIE, '', opts);
+  store.set(EMAIL_COOKIE, '', opts);
+  redirect('/login');
 }
