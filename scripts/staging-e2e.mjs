@@ -701,6 +701,18 @@ try {
   check('inv.adjust.validate', 'Penyesuaian stok tervalidasi (qty 0 dan alasan kosong ditolak 400)', adjustZero.status === 400 && adjustNoReason.status === 400, '400 dan 400', `qty0=${adjustZero.status} reason=${adjustNoReason.status} ${JSON.stringify(adjustZero.data)}`);
   await expectStocks('inv.adjust.stock', 'Stok setelah penyesuaian manual sesuai (netral)', 'sama dengan sebelum penyesuaian');
 
+  // --- bahan dengan stok di bawah minimum (memicu notifikasi stok menipis di dashboard)
+  const lowIng = await api('POST', '/api/v1/ingredients', { token: ctx.owner.token, body: { name: 'Matcha', unit: 'g', min_qty: 100 } });
+  const ingList = await api('GET', '/api/v1/ingredients', { token: ctx.owner.token });
+  const lowRow = (ingList.data ?? []).find((i) => i.id === lowIng.data?.id);
+  check(
+    'inv.lowstock',
+    'Bahan di bawah stok minimum terdeteksi (Matcha stok 0 < min 100) untuk notifikasi owner',
+    lowIng.ok && lowRow && Number(lowRow.stock) === 0 && Number(lowRow.min_qty) === 100,
+    'stock=0, min_qty=100',
+    JSON.stringify(lowRow && { stock: lowRow.stock, min_qty: lowRow.min_qty }),
+  );
+
   // ============================================================== TASK 3 — pembayaran
   suite('payments', 'Pembayaran, Shift, Refund & Laporan', 'Tunai/QRIS/split, aturan shift, Perlu Ditinjau, tutup shift, laporan harian & shift.');
 
