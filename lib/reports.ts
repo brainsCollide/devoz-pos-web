@@ -41,7 +41,7 @@ export async function dailyReport(q: Q, { date, outletId }: { date: string; outl
      from orders o
      join (
        select tenant_id, order_id, max(paid_at) as paid_at
-       from payments group by tenant_id, order_id
+       from payments where review_reason is null group by tenant_id, order_id
      ) po on po.tenant_id = o.tenant_id and po.order_id = o.id
      left join (
        select tenant_id, order_id, sum(price * qty)::int as subtotal, sum(qty)::int as qty
@@ -85,13 +85,13 @@ export async function dailyReport(q: Q, { date, outletId }: { date: string; outl
        select o.tenant_id, o.id, max(p.paid_at) as paid_at
        from orders o
        join payments p on p.tenant_id = o.tenant_id and p.order_id = o.id
-       where o.status in ('paid','refunded') and ($2::uuid is null or o.outlet_id = $2::uuid)
+       where o.status in ('paid','refunded') and p.review_reason is null and ($2::uuid is null or o.outlet_id = $2::uuid)
        group by o.tenant_id, o.id
      )
      select p.method, count(*)::int as count, sum(p.amount)::int as amount
      from payments p
      join paid on paid.tenant_id = p.tenant_id and paid.id = p.order_id
-     where (paid.paid_at at time zone $3::text)::date = $1::date
+     where p.review_reason is null and (paid.paid_at at time zone $3::text)::date = $1::date
      group by p.method
      order by amount desc, p.method`,
     [date, outletId, TZ],
@@ -102,7 +102,7 @@ export async function dailyReport(q: Q, { date, outletId }: { date: string; outl
        select o.tenant_id, o.id, max(p.paid_at) as paid_at
        from orders o
        join payments p on p.tenant_id = o.tenant_id and p.order_id = o.id
-       where o.status in ('paid','refunded') and ($2::uuid is null or o.outlet_id = $2::uuid)
+       where o.status in ('paid','refunded') and p.review_reason is null and ($2::uuid is null or o.outlet_id = $2::uuid)
        group by o.tenant_id, o.id
      )
      select oi.product_id, max(oi.name) as name, sum(oi.qty)::int as qty, sum(oi.qty * oi.price)::int as amount
@@ -155,7 +155,7 @@ export async function recentOrders(q: Q, { outletId, limit }: { outletId: string
        select o.tenant_id, o.id, o.receipt_no, max(p.paid_at) as paid_at
        from orders o
        join payments p on p.tenant_id = o.tenant_id and p.order_id = o.id
-       where o.status = 'paid' and ($1::uuid is null or o.outlet_id = $1::uuid)
+       where o.status = 'paid' and p.review_reason is null and ($1::uuid is null or o.outlet_id = $1::uuid)
        group by o.tenant_id, o.id, o.receipt_no
        order by paid_at desc, receipt_no desc
        limit $2
@@ -167,7 +167,7 @@ export async function recentOrders(q: Q, { outletId, limit }: { outletId: string
               from (
                 select p2.method, sum(p2.amount) as amount
                 from payments p2
-                where p2.tenant_id = o.tenant_id and p2.order_id = o.id
+                where p2.tenant_id = o.tenant_id and p2.order_id = o.id and p2.review_reason is null
                 group by p2.method
               ) m
             ), '{}') as methods
@@ -223,7 +223,7 @@ export async function shiftReport(q: Q, { from, to, outletId }: { from: string; 
               count(*)::int as payment_count,
               count(distinct order_id)::int as transaction_count
        from payments
-       where shift_id is not null
+       where shift_id is not null and review_reason is null
        group by tenant_id, shift_id
      ) p on p.tenant_id = s.tenant_id and p.shift_id = s.id
      left join (

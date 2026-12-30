@@ -86,7 +86,7 @@ test('refund, void terbuang, jejak penyesuaian, bahan di sync/pull, dan masa lan
   await send(op('order.refund', { id: refundId, orderId: oRef, employeeId: kasir.id, approvedBy: boss.id, reason: 'salah order', method: 'cash', shiftId: shift, stock: 'return', at: '2026-12-20T05:30:00Z' }));
   assert.equal(await stock(), -36); // stok dikembalikan
   assert.equal((await pushOp('order.refund', { id: id(), orderId: oRef, employeeId: kasir.id, approvedBy: boss.id, reason: 'lagi', method: 'cash', at })).error, 'hanya order lunas yang bisa direfund');
-  assert.equal((await pushOp('payment.add', { id: id(), orderId: oRef, shiftId: shift, employeeId: kasir.id, method: 'cash', amount: 1000, at })).error, 'order sudah direfund');
+  assert.equal((await pushOp('payment.add', { id: id(), orderId: oRef, shiftId: shift, employeeId: kasir.id, method: 'cash', amount: 1000, at })).ok, true);
 
   // order lainnya tetap lunas
   const oPaid = id();

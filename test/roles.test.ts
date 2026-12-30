@@ -69,19 +69,20 @@ test('peran dan akses: pelayan ditolak, kasir/owner boleh; pembayaran divalidasi
   // pembayaran gabungan: tunai kasir + QRIS owner melunasi order
   assert.equal((await push('payment.add', pay({ method: 'cash', amount: 5000 }))).ok, true);
   assert.equal((await push('payment.add', pay({ employeeId: boss.id, method: 'qris', amount: 15000 }))).ok, true);
-  assert.equal((await push('payment.add', pay({ amount: 1 }))).error, 'order sudah dibayar lunas');
+  // pembayaran yang datang setelah order lunas tetap disimpan untuk ditinjau, bukan hilang
+  assert.equal((await push('payment.add', pay({ amount: 1 }))).ok, true);
 
   // shift ditutup kasir: tercatat penutupnya
   assert.equal((await push('shift.close', { id: shiftA, employeeId: pelayan.id, countedCash: 110000, at })).error,
     'hanya kasir atau owner yang boleh menutup shift');
   assert.equal((await push('shift.close', { id: shiftA, employeeId: kasir.id, countedCash: 110000, at })).ok, true);
 
-  // pembayaran tidak boleh masuk ke shift yang sudah ditutup atau order yang dibatalkan
+  // pembayaran pada shift yang sudah ditutup atau order yang dibatalkan disimpan untuk ditinjau
   const orderB = id(), itemB = id();
   assert.equal((await push('order.create', order({ id: orderB, items: [{ id: itemB, productId: prod.id, name: 'Kopi', price: 20000, qty: 1 }] }))).ok, true);
-  assert.equal((await push('payment.add', pay({ orderId: orderB, shiftId: shiftA }))).error, 'shift sudah ditutup');
+  assert.equal((await push('payment.add', pay({ orderId: orderB, shiftId: shiftA }))).ok, true);
   assert.equal((await push('item.void', { orderId: orderB, itemId: itemB, reason: 'salah input', approvedBy: boss.id, stock: 'discard' })).ok, true);
-  assert.equal((await push('payment.add', pay({ orderId: orderB, shiftId: undefined }))).error, 'order sudah dibatalkan');
+  assert.equal((await push('payment.add', pay({ orderId: orderB, shiftId: undefined }))).ok, true);
 
   // order dari karyawan nonaktif ditolak
   assert.equal((await push('order.create', order({ employeeId: mantan.id }))).error, 'karyawan tidak ditemukan atau nonaktif');
@@ -91,8 +92,16 @@ test('peran dan akses: pelayan ditolak, kasir/owner boleh; pembayaran divalidasi
   assert.equal((await push('shift.close', { id: shiftB, employeeId: boss.id, countedCash: 50000, at })).ok, true);
 
   await db.exec('reset role');
-  const payers = (await db.query<any>("select employee_id from payments order by paid_at, amount")).rows.map((r) => r.employee_id);
+  const payers = (await db.query<any>('select employee_id from payments where review_reason is null order by paid_at, amount')).rows.map((r) => r.employee_id);
   assert.deepEqual(payers, [kasir.id, boss.id]);
+  const flagged = (await db.query<any>(
+    'select review_reason, count(*)::int as n from payments where review_reason is not null group by review_reason order by review_reason',
+  )).rows;
+  assert.deepEqual(flagged, [
+    { review_reason: 'order sudah dibatalkan', n: 1 },
+    { review_reason: 'order sudah dibayar lunas', n: 1 },
+    { review_reason: 'shift sudah ditutup', n: 1 },
+  ]);
   const movers = (await db.query<any>('select type, employee_id from cash_movements order by type desc')).rows;
   assert.deepEqual(movers, [{ type: 'out', employee_id: boss.id }, { type: 'in', employee_id: kasir.id }]);
   const shifts = (await db.query<any>('select id, opened_by, closed_by from shifts')).rows;

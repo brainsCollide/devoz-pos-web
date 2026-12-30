@@ -3,18 +3,45 @@ import { need, HttpError } from './error.ts';
 import { calcOrderTotals } from './totals.ts';
 import { loadSubscription } from './subscription.ts';
 import { isUuid } from './validate.ts';
+import { formatRupiah } from './format.ts';
 import type { Session } from './auth.ts';
+import type { ReviewFlag } from './reviews.ts';
 
 export type Op = { id: string; type: string; data: any };
 
-async function addItems(q: Q, t: string, orderId: string, items: any[]) {
+async function addItems(q: Q, t: string, orderId: string, items: any[], employeeId: string): Promise<ReviewFlag[]> {
   need(Array.isArray(items) && items.length, 'items kosong');
+  const flags: ReviewFlag[] = [];
   for (const i of items) {
     const mods: any[] = i.modifiers ?? [];
+    // Harga dari perangkat tetap dipakai, tetapi selisih dengan menu ditandai untuk ditinjau owner.
+    const [product] = await q('select price from products where id=$1', [i.productId]);
+    if (product && Number(product.price) !== i.price) {
+      flags.push({ code: 'harga_beda', message: `Harga ${i.name} ${formatRupiah(i.price)} berbeda dari menu ${formatRupiah(Number(product.price))}` });
+    }
+    const selectedGroups = new Map<string, number>();
+    for (const m of mods) {
+      const [modifier] = await q('select group_id, price, name from modifiers where id=$1', [m.modifierId]);
+      if (modifier) {
+        selectedGroups.set(modifier.group_id, (selectedGroups.get(modifier.group_id) ?? 0) + 1);
+        if (Number(modifier.price) !== m.price) {
+          flags.push({ code: 'harga_beda', message: `Harga ${modifier.name} ${formatRupiah(m.price)} berbeda dari menu ${formatRupiah(Number(modifier.price))}` });
+        }
+      }
+    }
+    const groups = await q(`select g.id, g.name, g.min_select, g.max_select
+      from product_groups pg join modifier_groups g on g.tenant_id = pg.tenant_id and g.id = pg.group_id
+      where pg.product_id = $1`, [i.productId]);
+    for (const g of groups) {
+      const selected = selectedGroups.get(g.id) ?? 0;
+      if (selected < g.min_select || selected > g.max_select) {
+        flags.push({ code: 'varian_tidak_valid', message: `Varian ${g.name} pada ${i.name}: dipilih ${selected}, wajib ${g.min_select}–${g.max_select}` });
+      }
+    }
     // price item = harga dasar + tambahan, sesuai harga saat transaksi
     const unit = mods.reduce((a, m) => a + m.price, i.price);
-    await q('insert into order_items(tenant_id,id,order_id,product_id,name,price,qty,note) values($1,$2,$3,$4,$5,$6,$7,$8)',
-      [t, i.id, orderId, i.productId, i.name, unit, i.qty, i.note ?? '']);
+    await q('insert into order_items(tenant_id,id,order_id,product_id,name,price,qty,note,added_by) values($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      [t, i.id, orderId, i.productId, i.name, unit, i.qty, i.note ?? '', employeeId]);
     for (const m of mods) {
       await q('insert into order_item_modifiers values($1,$2,$3,$4,$5)', [t, i.id, m.modifierId, m.name, m.price]);
       await q(`insert into stock_movements(tenant_id,ingredient_id,qty,reason,order_item_id)
@@ -26,6 +53,7 @@ async function addItems(q: Q, t: string, orderId: string, items: any[]) {
       select tenant_id, ingredient_id, -(qty * $3::int), 'sale', $4::uuid from recipes where tenant_id=$1 and product_id=$2`,
       [t, i.productId, i.qty, i.id]);
   }
+  return flags;
 }
 
 // total selalu dihitung server, dari harga dan tarif yang tersimpan saat transaksi
@@ -36,7 +64,7 @@ async function recalc(q: Q, orderId: string) {
     subtotal: s.sub, discount: o.discount, serviceBp: o.service_bp,
     taxBp: o.tax_bp, taxInclusive: o.tax_inclusive, roundTo: o.round_to,
   });
-  const [p] = await q('select coalesce(sum(amount),0)::float8 as paid from payments where order_id=$1', [orderId]);
+  const [p] = await q('select coalesce(sum(amount),0)::float8 as paid from payments where order_id=$1 and review_reason is null', [orderId]);
   const [n] = await q('select count(*)::int as n from order_items where order_id=$1 and voided_by is null', [orderId]);
   const status = o.status === 'refunded' ? 'refunded' : n.n === 0 && p.paid === 0 ? 'void' : p.paid >= total ? 'paid' : 'open';
   await q('update orders set total=$2, status=$3 where id=$1', [orderId, total, status]);
@@ -83,6 +111,8 @@ async function apply(q: Q, s: Session, { type, data: d }: Op) {
     case 'shift.open': {
       const employeeId = await cashier(q, d.employeeId, 'hanya kasir atau owner yang boleh membuka shift');
       need(Number.isInteger(d.openingCash) && d.openingCash >= 0 && d.openingCash <= 1_000_000_000, 'openingCash tidak valid');
+      const [openShift] = await q('select id from shifts where device_id=$1 and closed_at is null', [s.d]);
+      need(!openShift, 'masih ada shift terbuka di perangkat ini', 409);
       await q('insert into shifts(tenant_id,id,outlet_id,device_id,opened_by,opening_cash,opened_at) values($1,$2,$3,$4,$5,$6,$7)',
         [t, d.id, outlet, s.d, employeeId, d.openingCash, d.at]);
       return;
@@ -115,19 +145,27 @@ async function apply(q: Q, s: Session, { type, data: d }: Op) {
       need(orderType === 'dine_in' || orderType === 'takeaway', 'orderType harus dine_in atau takeaway');
       const tableId = d.tableId ?? null;
       need(!(orderType === 'takeaway' && tableId), 'takeaway tidak memakai meja');
+      if (tableId) {
+        need(isUuid(tableId), 'tableId tidak valid');
+        const [table] = await q('select id from dining_tables where id=$1 and outlet_id=$2', [tableId, outlet]);
+        need(table, 'meja tidak ditemukan di outlet perangkat', 404);
+      }
       const discount = d.discount ?? 0;
       need(Number.isInteger(discount) && discount >= 0 && discount <= 1_000_000_000, 'discount harus bilangan bulat 0 atau lebih');
       const discountApprovedBy = discount > 0 ? await ownerApprover(q, d.discountApprovedBy) : null;
       await q(`insert into orders(tenant_id,id,outlet_id,device_id,table_id,employee_id,receipt_no,order_type,service_bp,tax_bp,tax_inclusive,round_to,discount,discount_approved_by,created_at)
         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
         [t, d.id, outlet, s.d, tableId, employeeId, d.receiptNo, orderType, d.serviceBp, d.taxBp, d.taxInclusive, d.roundTo, discount, discountApprovedBy, d.at]);
-      await addItems(q, t, d.id, d.items);
+      const flags = await addItems(q, t, d.id, d.items, employeeId);
+      if (flags.length) await q('update orders set review_flags=$2::jsonb where id=$1', [d.id, JSON.stringify(flags)]);
       return recalc(q, d.id);
     }
     case 'order.add_items': {
+      const employeeId = (await activeEmployee(q, d.employeeId)).id;
       const o = await ownOrder(q, d.orderId, outlet);
       need(o.status === 'open', 'order sudah selesai', 409);
-      await addItems(q, t, d.orderId, d.items);
+      const flags = await addItems(q, t, d.orderId, d.items, employeeId);
+      if (flags.length) await q('update orders set review_flags = review_flags || $2::jsonb where id=$1', [d.orderId, JSON.stringify(flags)]);
       return recalc(q, d.orderId);
     }
     case 'payment.add': {
@@ -135,20 +173,26 @@ async function apply(q: Q, s: Session, { type, data: d }: Op) {
       need(d.method === 'cash' || d.method === 'qris' || d.method === 'transfer', 'metode pembayaran harus cash, qris, atau transfer');
       need(Number.isInteger(d.amount) && d.amount > 0 && d.amount <= 1_000_000_000, 'amount harus bilangan bulat 1–1.000.000.000');
       const o = await ownOrder(q, d.orderId, outlet);
-      need(o.status !== 'refunded', 'order sudah direfund', 409);
-      need(o.status === 'open', o.status === 'paid' ? 'order sudah dibayar lunas' : 'order sudah dibatalkan', 409);
-      // pembayaran gabungan boleh, asal totalnya tidak melebihi tagihan order
-      const [p] = await q('select coalesce(sum(amount),0)::int as paid from payments where order_id=$1', [d.orderId]);
-      need(d.amount <= o.total - p.paid, 'nominal melebihi sisa tagihan');
+      const reviewReasons: string[] = [];
+      if (o.status === 'paid') reviewReasons.push('order sudah dibayar lunas');
+      else if (o.status === 'void') reviewReasons.push('order sudah dibatalkan');
+      else if (o.status === 'refunded') reviewReasons.push('order sudah direfund');
       if (d.shiftId !== undefined && d.shiftId !== null) {
         need(isUuid(d.shiftId), 'shiftId tidak valid');
         const [shift] = await q('select closed_at from shifts where id=$1 and outlet_id=$2 for update', [d.shiftId, outlet]);
         need(shift, 'shift tidak ditemukan', 404);
-        need(shift.closed_at === null, 'shift sudah ditutup', 409);
+        if (shift.closed_at !== null) reviewReasons.push('shift sudah ditutup');
       }
-      // uang sudah diterima di kasir, jadi selalu dicatat
-      await q('insert into payments(tenant_id,id,order_id,shift_id,device_id,employee_id,method,amount,paid_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-        [t, d.id, d.orderId, d.shiftId ?? null, s.d, employeeId, d.method, d.amount, d.at]);
+      if (!reviewReasons.length) {
+        // pembayaran gabungan boleh, asal totalnya tidak melebihi tagihan order
+        const [p] = await q('select coalesce(sum(amount),0)::int as paid from payments where order_id=$1 and review_reason is null', [d.orderId]);
+        need(d.amount <= o.total - p.paid, 'nominal melebihi sisa tagihan');
+      }
+      // Uang sudah diterima di kasir: pembayaran yang tidak bisa diterapkan tetap disimpan untuk ditinjau owner.
+      const reviewReason = reviewReasons.length ? reviewReasons.join('; ') : null;
+      await q('insert into payments(tenant_id,id,order_id,shift_id,device_id,employee_id,method,amount,paid_at,review_reason) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+        [t, d.id, d.orderId, d.shiftId ?? null, s.d, employeeId, d.method, d.amount, d.at, reviewReason]);
+      if (reviewReason) return;
       return recalc(q, d.orderId);
     }
     case 'item.void': {

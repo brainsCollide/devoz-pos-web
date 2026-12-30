@@ -7,5 +7,6 @@ export const NAV = [
   { href: '/meja', label: 'Meja & Area', icon: 'table_restaurant' },
   { href: '/karyawan', label: 'Karyawan', icon: 'group' },
   { href: '/laporan', label: 'Laporan', icon: 'bar_chart' },
+  { href: '/perlu-ditinjau', label: 'Perlu Ditinjau', icon: 'flag' },
   { href: '/pengaturan', label: 'Pengaturan Outlet', icon: 'settings' },
 ];
