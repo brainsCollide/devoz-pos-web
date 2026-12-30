@@ -1,0 +1,984 @@
+{
+  "meta": {
+    "run": "mya68acv479a",
+    "baseUrl": "http://localhost:3100",
+    "startedAt": "2026-12-30T13:28:55.798Z",
+    "finishedAt": "2026-12-30T13:29:00.277Z",
+    "todayWib": "2026-12-30",
+    "crossDate": {
+      "sale": "2026-12-20",
+      "refund": "2026-12-21"
+    },
+    "databaseChecks": true
+  },
+  "totals": {
+    "PASS": 114,
+    "FAIL": 0,
+    "NOT SUPPORTED": 1,
+    "BLOCKED": 0
+  },
+  "suites": [
+    {
+      "id": "setup",
+      "title": "Persiapan tenant uji di staging",
+      "goal": "Membuat tenant, karyawan, perangkat, bahan, produk, dan modifier.",
+      "cases": [
+        {
+          "id": "setup.register",
+          "title": "Registrasi owner baru di database staging",
+          "status": "PASS",
+          "expected": "token owner",
+          "actual": "tenant dibuat untuk e2e-mya68acv479a@staging.devoz.id",
+          "notes": null
+        },
+        {
+          "id": "setup.outlet",
+          "title": "Outlet uji memakai service 0%, pajak 0%, pembulatan 100",
+          "status": "PASS",
+          "expected": "service_bp=0, tax_bp=0, round_to=100",
+          "actual": "status=200 service_bp=0 tax_bp=0 round_to=100",
+          "notes": "Nilai awal outlet: tax_bp=0 service_bp=0"
+        },
+        {
+          "id": "setup.subscription",
+          "title": "Langganan tenant uji aktif",
+          "status": "PASS",
+          "expected": "state bukan expired",
+          "actual": "{\"plan\":\"kasir\",\"until\":\"2027-01-13T13:28:55.879Z\",\"grace_until\":\"2027-01-20T13:28:55.879Z\",\"grace_days\":7,\"state\":\"active\",\"days_left\":14}",
+          "notes": null
+        },
+        {
+          "id": "setup.employees",
+          "title": "Karyawan kasir dan owner dibuat (PIN tidak dibocorkan)",
+          "status": "PASS",
+          "expected": "2 karyawan",
+          "actual": "kasir=0eb9fd4d-354b-4847-8643-482eb9e80861 owner=ab16a3ec-6ead-4ee1-94f7-456574950103",
+          "notes": null
+        },
+        {
+          "id": "setup.devices",
+          "title": "Dua perangkat (A dan B) dibuat untuk outlet yang sama",
+          "status": "PASS",
+          "expected": "2 token perangkat",
+          "actual": "devA=7211077d-7168-416f-b3fb-a409f2f1f3c5 devB=2b5b9cf2-3400-4583-9b41-c87d98efce37",
+          "notes": null
+        },
+        {
+          "id": "setup.stock",
+          "title": "Stok awal bahan tercatat dari penyesuaian",
+          "status": "PASS",
+          "expected": "biji=100000, susu=50000",
+          "actual": "biji=100000, susu=50000",
+          "notes": "biji 100000, susu 50000"
+        },
+        {
+          "id": "setup.recipes",
+          "title": "Resep produk tersimpan (Kopi: 18g biji; Teh: 5g biji + 100ml susu)",
+          "status": "PASS",
+          "expected": "PUT resep 200",
+          "actual": "kopi=200 teh=200",
+          "notes": null
+        },
+        {
+          "id": "setup.modifiers",
+          "title": "Grup & pilihan modifier dibuat (Ukuran, Topping, Ekstra) + resep Susu 50ml",
+          "status": "PASS",
+          "expected": "PUT resep modifier 200",
+          "actual": "status=200",
+          "notes": null
+        },
+        {
+          "id": "setup.links",
+          "title": "Tautan produk-grup: Kopi[Ukuran,Topping,Porsi], Roti[Ukuran,Ekstra]",
+          "status": "PASS",
+          "expected": "2 tautan",
+          "actual": "kopi=200 roti=200",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "id": "inventory",
+      "title": "Inventori & Modifier",
+      "goal": "Varian/modifier valid, resep & stok, pembatalan, refund stok, penyesuaian, audit log.",
+      "cases": [
+        {
+          "id": "inv.shift.open",
+          "title": "Shift S1 dibuka di perangkat A (modal awal Rp100.000)",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"73fd33f3-6312-4b9e-a25c-a3ed0d6b7073\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "inv.modifier.valid",
+          "title": "Order dengan modifier valid (Kopi x2 + Besar + Susu) diterima",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"faf25831-d47c-4e5b-90ea-86d7863166b9\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "inv.recipe.modifier",
+          "title": "Stok terpotong dari resep produk dan resep modifier (2×18g biji, 2×50ml susu)",
+          "status": "PASS",
+          "expected": "biji=99964, susu=49900",
+          "actual": "biji=99964, susu=49900",
+          "notes": "Kopi x2 = 36g biji; modifier Susu = 100ml"
+        },
+        {
+          "id": "inv.modifier.unitprice",
+          "title": "Harga satuan item = harga produk + modifier (27.000) tersimpan di database",
+          "status": "PASS",
+          "expected": "price=27000",
+          "actual": "{\"price\":27000,\"qty\":2}",
+          "notes": null
+        },
+        {
+          "id": "inv.modifier.snapshot",
+          "title": "Snapshot modifier tersimpan (Besar 5000, Susu 2000; nama & harga master)",
+          "status": "PASS",
+          "expected": "2 baris snapshot",
+          "actual": "[{\"name\":\"Besar\",\"price\":5000},{\"name\":\"Susu\",\"price\":2000}]",
+          "notes": null
+        },
+        {
+          "id": "inv.modifier.total",
+          "title": "Total order dihitung server (2 × 27.000 = 54.000)",
+          "status": "PASS",
+          "expected": "total=54000",
+          "actual": "total=54000",
+          "notes": null
+        },
+        {
+          "id": "inv.modifier.cross",
+          "title": "Modifier milik produk lain ditolak (Extra Shot pada Kopi)",
+          "status": "PASS",
+          "expected": "ok:false, \"tidak terhubung ke produk\"",
+          "actual": "{\"id\":\"945c7f78-9c33-4dfa-9b64-57e229a5643c\",\"ok\":false,\"error\":\"modifier Extra Shot tidak terhubung ke produk Kopi\",\"retry\":false}",
+          "notes": null
+        },
+        {
+          "id": "inv.modifier.cross2",
+          "title": "Modifier pada produk tanpa grup ditolak (Besar pada Teh)",
+          "status": "PASS",
+          "expected": "ok:false, \"tidak terhubung ke produk\"",
+          "actual": "{\"id\":\"19e33e52-9c73-4740-96bc-c2049d0f5a8a\",\"ok\":false,\"error\":\"modifier Besar tidak terhubung ke produk Teh\",\"retry\":false}",
+          "notes": null
+        },
+        {
+          "id": "inv.modifier.required",
+          "title": "Grup wajib (Ukuran min 1) divalidasi server (Kopi tanpa Ukuran ditolak)",
+          "status": "PASS",
+          "expected": "ok:false, \"Varian Ukuran ... wajib 1–1\"",
+          "actual": "{\"id\":\"853c49ab-118d-4c18-a7d7-386522443fc5\",\"ok\":false,\"error\":\"Varian Ukuran pada Kopi: dipilih 0, wajib 1–1\",\"retry\":false}",
+          "notes": null
+        },
+        {
+          "id": "inv.modifier.rejectedstock",
+          "title": "Order yang ditolak tidak mengubah stok",
+          "status": "PASS",
+          "expected": "biji=99964, susu=49900",
+          "actual": "biji=99964, susu=49900",
+          "notes": "stok sama seperti sebelumnya"
+        },
+        {
+          "id": "inv.price.before",
+          "title": "Order M3 memakai harga modifier lama (Jumbo 4.000)",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"59892d6f-5bfb-4671-9e5b-8d27bb0f3956\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "inv.price.update",
+          "title": "Owner mengubah harga modifier Jumbo 4.000 → 6.000",
+          "status": "PASS",
+          "expected": "price=6000",
+          "actual": "status=200 price=6000",
+          "notes": null
+        },
+        {
+          "id": "inv.price.stale",
+          "title": "Klien yang mengirim harga modifier lama ditolak (tidak bisa dipaksa)",
+          "status": "PASS",
+          "expected": "ok:false, \"harga modifier ... tidak sesuai master\"",
+          "actual": "{\"id\":\"0925c477-707b-4dea-a683-ecfb992dd3d8\",\"ok\":false,\"error\":\"harga modifier Jumbo tidak sesuai master\",\"retry\":false}",
+          "notes": null
+        },
+        {
+          "id": "inv.price.stalestock",
+          "title": "Order ditolak karena harga modifier tidak memotong stok",
+          "status": "PASS",
+          "expected": "biji=99946, susu=49900",
+          "actual": "biji=99946, susu=49900",
+          "notes": "stok sama"
+        },
+        {
+          "id": "inv.price.new",
+          "title": "Order M5 memakai harga modifier baru (Jumbo 6.000)",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"b643a0cf-0348-4e5e-a031-49b8c6bca2c4\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "inv.price.history",
+          "title": "Harga historis tidak berubah: M3 tetap 29.000 / snapshot Jumbo 4.000, M5 = 31.000 / Jumbo 6.000",
+          "status": "PASS",
+          "expected": "M3=29000 (mod 4000), M5=31000 (mod 6000)",
+          "actual": "{\"m3Items\":[{\"price\":29000}],\"m3Mods\":[{\"price\":5000},{\"price\":4000}],\"m3Order\":[{\"total\":29000}],\"m5Items\":[{\"price\":31000}],\"m5Order\":[{\"total\":31000}]}",
+          "notes": null
+        },
+        {
+          "id": "inv.flags.normal",
+          "title": "Order harga normal tidak diberi tanda tinjauan",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"bd419115-196d-4122-82ce-1385af883703\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "inv.flags.price",
+          "title": "Order dengan harga berbeda dari menu tetap diterima tapi ditandai",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"3835fc8d-d342-4a04-b659-bf538c63c694\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "inv.flags.db",
+          "title": "Flag review tersimpan: M6 tanpa flag, M7 ber-flag harga_beda",
+          "status": "PASS",
+          "expected": "M6=[], M7=[{code:harga_beda}]",
+          "actual": "{\"m6\":[],\"m7\":[{\"code\":\"harga_beda\",\"message\":\"Harga Teh Rp 9.000 berbeda dari menu Rp 10.000\"}]}",
+          "notes": null
+        },
+        {
+          "id": "inv.void.approval",
+          "title": "Void item oleh kasir tanpa persetujuan owner ditolak",
+          "status": "PASS",
+          "expected": "ok:false, \"butuh persetujuan owner\"",
+          "actual": "{\"id\":\"00e6d586-e2d4-4cf3-b8b3-4067f9898373\",\"ok\":false,\"error\":\"butuh persetujuan owner\",\"retry\":false}",
+          "notes": null
+        },
+        {
+          "id": "inv.void.return",
+          "title": "Void item dengan persetujuan owner (stok kembali) diterapkan",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"54489f45-7731-407a-b4c6-0114fd807358\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "inv.void.returnstock",
+          "title": "Stok bahan kembali setelah item di-void (pengembalian)",
+          "status": "PASS",
+          "expected": "biji=99918, susu=49700",
+          "actual": "biji=99918, susu=49700",
+          "notes": "biji +18"
+        },
+        {
+          "id": "inv.void.orderstatus",
+          "title": "Order yang seluruh itemnya di-void berstatus void",
+          "status": "PASS",
+          "expected": "void",
+          "actual": "{\"status\":\"void\"}",
+          "notes": null
+        },
+        {
+          "id": "inv.void.discard",
+          "title": "Void item dengan barang terbuang (stok tidak kembali) diterapkan",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"19730aaf-b8af-4e1c-a209-b9d59d5b98d8\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "inv.void.discardstock",
+          "title": "Stok tetap terpotong saat barang dibuang (void_discard)",
+          "status": "PASS",
+          "expected": "biji=99882, susu=49700",
+          "actual": "biji=99882, susu=49700",
+          "notes": "biji tetap terpotong 36g"
+        },
+        {
+          "id": "inv.void.discardledger",
+          "title": "Jejak stok void terbuang: sale −36, void_return +36, void_discard −36",
+          "status": "PASS",
+          "expected": "sale=-36, void_return=36, void_discard=-36",
+          "actual": "{\"sale\":-36,\"void_discard\":-36,\"void_return\":36}",
+          "notes": null
+        },
+        {
+          "id": "inv.refund.pay",
+          "title": "Order R1 dibayar tunai dengan shift S1",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"59eb428f-a7c3-4ccb-a800-7efd47547171\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "inv.refund.return",
+          "title": "Refund penuh R1 (tunai, shift S1, stok kembali) diterapkan",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"3e6dc0a5-3c81-4051-8328-8a9d05f9dcaf\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "inv.refund.returnstock",
+          "title": "Refund dengan stok kembali memulihkan bahan",
+          "status": "PASS",
+          "expected": "biji=99882, susu=49700",
+          "actual": "biji=99882, susu=49700",
+          "notes": "biji +18"
+        },
+        {
+          "id": "inv.refund.db",
+          "title": "Refund tersimpan: order refunded, nominal = total order, item asli tidak di-void",
+          "status": "PASS",
+          "expected": "refunded, amount=25000, method=cash, stock=return, item aktif=1",
+          "actual": "{\"ord\":[{\"status\":\"refunded\"}],\"rf\":[{\"amount\":25000,\"method\":\"cash\",\"stock\":\"return\",\"shift_id\":\"31bb7eb7-f54b-4fd9-bf0b-f18c3e27a692\"}],\"oi\":[{\"n\":1}]}",
+          "notes": null
+        },
+        {
+          "id": "inv.refund.discard",
+          "title": "Refund penuh R2 dengan stok dibuang (tidak kembali) diterapkan",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"8f431c6b-ca70-4527-a26c-011f611deed3\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "inv.refund.discardstock",
+          "title": "Refund dengan stok dibuang tidak memulihkan bahan",
+          "status": "PASS",
+          "expected": "biji=99864, susu=49700",
+          "actual": "biji=99864, susu=49700",
+          "notes": "biji tetap terpotong"
+        },
+        {
+          "id": "inv.refund.double",
+          "title": "Refund kedua untuk order yang sudah direfund ditolak",
+          "status": "PASS",
+          "expected": "ok:false, \"hanya order lunas yang bisa direfund\"",
+          "actual": "{\"id\":\"acf64c7a-9061-43dd-a1b2-11be15edb3ba\",\"ok\":false,\"error\":\"hanya order lunas yang bisa direfund\",\"retry\":false}",
+          "notes": null
+        },
+        {
+          "id": "inv.refund.cashshift",
+          "title": "Refund tunai tanpa shiftId ditolak",
+          "status": "PASS",
+          "expected": "ok:false, \"refund tunai wajib memakai shiftId\"",
+          "actual": "{\"id\":\"62b205d2-57a3-4e7e-ac3f-7701079a6a81\",\"ok\":false,\"error\":\"refund tunai wajib memakai shiftId\",\"retry\":false}",
+          "notes": null
+        },
+        {
+          "id": "inv.refund.qris",
+          "title": "Refund non-tunai (QRIS) tanpa shift diterapkan",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"36cc853e-8f71-4873-9a15-901c122cdb91\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "inv.adjust.ok",
+          "title": "Penyesuaian stok manual (−500 lalu +500) diterapkan",
+          "status": "PASS",
+          "expected": "2× 200 OK",
+          "actual": "out=200 in=200",
+          "notes": null
+        },
+        {
+          "id": "inv.adjust.validate",
+          "title": "Penyesuaian stok tervalidasi (qty 0 dan alasan kosong ditolak 400)",
+          "status": "PASS",
+          "expected": "400 dan 400",
+          "actual": "qty0=400 reason=400 {\"error\":\"qty (bilangan bulat ≠ 0) dan reason (maks. 200 karakter) wajib\"}",
+          "notes": null
+        },
+        {
+          "id": "inv.adjust.stock",
+          "title": "Stok setelah penyesuaian manual sesuai (netral)",
+          "status": "PASS",
+          "expected": "biji=99859, susu=49600",
+          "actual": "biji=99859, susu=49600",
+          "notes": "sama dengan sebelum penyesuaian"
+        },
+        {
+          "id": "inv.lowstock",
+          "title": "Bahan di bawah stok minimum terdeteksi (Matcha stok 0 < min 100) untuk notifikasi owner",
+          "status": "PASS",
+          "expected": "stock=0, min_qty=100",
+          "actual": "{\"stock\":0,\"min_qty\":100}",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "id": "payments",
+      "title": "Pembayaran, Shift, Refund & Laporan",
+      "goal": "Tunai/QRIS/split, aturan shift, Perlu Ditinjau, tutup shift, laporan harian & shift.",
+      "cases": [
+        {
+          "id": "pay.cash.shift",
+          "title": "Pembayaran tunai dengan shiftId perangkat sendiri diterapkan",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"6934437a-fed0-4d71-b105-fe9f54626c5b\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "pay.cash.noshift",
+          "title": "Pembayaran tunai tanpa shiftId ditolak",
+          "status": "PASS",
+          "expected": "ok:false, \"pembayaran tunai wajib memakai shiftId\"",
+          "actual": "{\"id\":\"6226e1ca-be36-462d-928f-cb120fefaa42\",\"ok\":false,\"error\":\"pembayaran tunai wajib memakai shiftId\",\"retry\":false}",
+          "notes": null
+        },
+        {
+          "id": "pay.validate.amount",
+          "title": "Nominal pembayaran 0 ditolak validasi",
+          "status": "PASS",
+          "expected": "ok:false validasi amount",
+          "actual": "{\"id\":\"45d67c80-d5d6-4204-94c0-07560404b424\",\"ok\":false,\"error\":\"amount harus bilangan bulat 1–1.000.000.000\",\"retry\":false}",
+          "notes": null
+        },
+        {
+          "id": "pay.qris",
+          "title": "Pembayaran QRIS diterapkan (tercatat di shift S1)",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"bd9a6b89-dd2f-436f-ab7e-af67ae38e73d\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "pay.split.partial",
+          "title": "Pembayaran sebagian (tunai 10.000 dari 25.000) diterima, order belum lunas",
+          "status": "PASS",
+          "expected": "applied, status open",
+          "actual": "{\"res\":{\"id\":\"803b52f7-1d17-46c5-a891-32e817fd8677\",\"ok\":true,\"status\":\"applied\"},\"st\":{\"status\":\"open\",\"total\":25000}}",
+          "notes": null
+        },
+        {
+          "id": "pay.split.full",
+          "title": "Pembayaran gabungan (tunai 10.000 + QRIS 15.000) melunasi order",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"83a660b1-de40-4718-baca-9cecf2789260\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "pay.split.paid",
+          "title": "Order split berstatus paid dengan total 25.000",
+          "status": "PASS",
+          "expected": "paid, total=25000",
+          "actual": "{\"status\":\"paid\",\"total\":25000}",
+          "notes": null
+        },
+        {
+          "id": "pay.overpay",
+          "title": "Pembayaran melebihi sisa tagihan ditolak (QRIS 7.000 saat sisa 6.000)",
+          "status": "PASS",
+          "expected": "ok:false, \"nominal melebihi sisa tagihan\"",
+          "actual": "{\"id\":\"0ed06d98-96a9-45fc-9791-d4102d6a92e6\",\"ok\":false,\"error\":\"nominal melebihi sisa tagihan\",\"retry\":false}",
+          "notes": null
+        },
+        {
+          "id": "pay.overpay.finish",
+          "title": "Sisa tagihan tepat (6.000) melunasi order",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"da2ca937-75a5-4dc3-b172-2a757a7d3f06\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "pay.cash.otherdevice",
+          "title": "Tunai memakai shift milik perangkat lain ditolak (perangkat B, shift S1 milik A)",
+          "status": "PASS",
+          "expected": "ok:false, \"shift bukan milik perangkat ini\"",
+          "actual": "{\"id\":\"c8e9b507-0c7c-449e-8892-cff6e60d7916\",\"ok\":false,\"error\":\"shift bukan milik perangkat ini\",\"retry\":false}",
+          "notes": null
+        },
+        {
+          "id": "pay.cash.owndevice",
+          "title": "Tunai dengan shift perangkat sendiri (A) diterima",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"ee32afe8-56b6-4d2c-a302-6f34def64f91\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "pay.cashmove.ok",
+          "title": "Kas masuk 50.000 dan kas keluar 20.000 tercatat di shift",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "[{\"id\":\"3967f502-9a85-42fb-be39-595b150dfcb5\",\"ok\":true,\"status\":\"applied\"},{\"id\":\"339e5220-f559-40f3-8d3b-c9b86d04562c\",\"ok\":true,\"status\":\"applied\"}]",
+          "notes": null
+        },
+        {
+          "id": "pay.cashmove.reason",
+          "title": "Kas masuk tanpa alasan ditolak",
+          "status": "PASS",
+          "expected": "ok:false \"alasan wajib diisi\"",
+          "actual": "{\"id\":\"a3e2600b-6869-4610-b085-736861fcac5d\",\"ok\":false,\"error\":\"alasan wajib diisi (maks. 200 karakter)\",\"retry\":false}",
+          "notes": null
+        },
+        {
+          "id": "pay.review.applied",
+          "title": "Pembayaran ke order lunas & order void tetap dicatat (diterima, ditandai)",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "[{\"id\":\"b680e4fe-b057-4bfc-9b98-a7c650c415cf\",\"ok\":true,\"status\":\"applied\"},{\"id\":\"d41c4939-b256-44a9-9a42-4cda7de6e8b9\",\"ok\":true,\"status\":\"applied\"}]",
+          "notes": null
+        },
+        {
+          "id": "pay.review.reason",
+          "title": "Alasan tinjauan: order sudah dibayar lunas; order sudah dibatalkan",
+          "status": "PASS",
+          "expected": "2 alasan sesuai",
+          "actual": "[{\"review_reason\":\"order sudah dibayar lunas\",\"amount\":5000},{\"review_reason\":\"order sudah dibatalkan\",\"amount\":5000}]",
+          "notes": null
+        },
+        {
+          "id": "pay.review.orderstate",
+          "title": "Pembayaran tertinjau tidak mengubah status order (P1 tetap paid, V2 tetap void)",
+          "status": "PASS",
+          "expected": "paid",
+          "actual": "{\"status\":\"paid\"}",
+          "notes": null
+        },
+        {
+          "id": "pay.shift.close",
+          "title": "Shift S1 ditutup dengan kas terhitung = seharusnya − 500",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"9e6327ff-2441-4c1f-986e-284c4e3e58ae\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "pay.shift.expected",
+          "title": "Rekap shift: kas seharusnya = modal + tunai + kas masuk − kas keluar − refund tunai",
+          "status": "PASS",
+          "expected": "expected_cash=170000",
+          "actual": "{\"expected_cash\":170000,\"counted_cash\":169500,\"difference\":-500}",
+          "notes": null
+        },
+        {
+          "id": "pay.shift.difference",
+          "title": "Selisih kas shift tertutup = terhitung − seharusnya (−500)",
+          "status": "PASS",
+          "expected": "counted=169500, difference=-500",
+          "actual": "{\"counted\":169500,\"difference\":-500}",
+          "notes": null
+        },
+        {
+          "id": "pay.shift.totals",
+          "title": "Total penjualan shift = tunai + non-tunai; refund tunai & non-tunai terpisah",
+          "status": "PASS",
+          "expected": "cash_sales=90000, non_cash=45000, cash_refund=50000, cash_in=50000, cash_out=20000",
+          "actual": "{\"cash_sales\":90000,\"total_sales\":135000,\"non_cash_sales\":45000,\"cash_refund\":50000,\"cash_in\":50000,\"cash_out\":20000}",
+          "notes": null
+        },
+        {
+          "id": "pay.shift.reviewexcluded",
+          "title": "Pembayaran tertinjau tidak ikut dihitung sebagai penjualan shift",
+          "status": "PASS",
+          "expected": "1 pembayaran tertinjau di S1 tidak masuk kas shift",
+          "actual": "{\"n\":1}",
+          "notes": null
+        },
+        {
+          "id": "pay.closed.cashmove",
+          "title": "Kas masuk ke shift tertutup ditolak",
+          "status": "PASS",
+          "expected": "ok:false \"shift sudah ditutup\"",
+          "actual": "{\"id\":\"57cf4abe-457f-485a-b1e2-df12c1972fdb\",\"ok\":false,\"error\":\"shift sudah ditutup\",\"retry\":false}",
+          "notes": null
+        },
+        {
+          "id": "pay.closed.refund",
+          "title": "Refund tunai memakai shift tertutup ditolak",
+          "status": "PASS",
+          "expected": "ok:false \"shift sudah ditutup\"",
+          "actual": "{\"id\":\"08beb556-0bdd-4325-a823-154f1f11ec10\",\"ok\":false,\"error\":\"shift sudah ditutup\",\"retry\":false}",
+          "notes": null
+        },
+        {
+          "id": "pay.closed.review",
+          "title": "Pembayaran tunai ke shift tertutup diterima tapi masuk Perlu Ditinjau",
+          "status": "PASS",
+          "expected": "applied (tertinjau)",
+          "actual": "{\"id\":\"01859754-3307-455d-9888-8164579c18ec\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "review.payments",
+          "title": "Daftar Perlu Ditinjau memuat pembayaran tertahan (lunas ganda, void, shift tertutup)",
+          "status": "PASS",
+          "expected": "3 jenis alasan",
+          "actual": "mya68acv479a-22:shift sudah ditutup | mya68acv479a-11:order sudah dibatalkan | mya68acv479a-15:order sudah dibayar lunas",
+          "notes": null
+        },
+        {
+          "id": "review.orders",
+          "title": "Daftar Perlu Ditinjau memuat order dengan harga menyimpang (M7 harga_beda)",
+          "status": "PASS",
+          "expected": "order M7 ber-flag harga_beda",
+          "actual": "[{\"receipt_no\":\"mya68acv479a-9\",\"flags\":[\"harga_beda\"]}]",
+          "notes": null
+        },
+        {
+          "id": "report.daily.gross",
+          "title": "Laporan harian: omzet kotor & jumlah transaksi = order lunas/refund hari ini",
+          "status": "PASS",
+          "expected": "gross_total=135000, transactions=9, items_sold=9",
+          "actual": "{\"gross_total\":135000,\"transactions\":9,\"items_sold\":9}",
+          "notes": null
+        },
+        {
+          "id": "report.daily.refund",
+          "title": "Laporan harian: refund hari ini dikurangkan dari omzet",
+          "status": "PASS",
+          "expected": "refund_total=60000, total=75000",
+          "actual": "{\"refund_total\":60000,\"total\":75000}",
+          "notes": null
+        },
+        {
+          "id": "report.daily.refundlist",
+          "title": "Daftar refund harian memuat semua order refund hari ini",
+          "status": "PASS",
+          "expected": "3 refund",
+          "actual": "[\"84aef6ce-ec48-4de6-80b8-02f5f216db17\",\"a7ff4138-eedc-49d5-97bd-b624fb7c0584\",\"c4898f65-9d99-445c-9e2d-982a742d7b98\"]",
+          "notes": null
+        },
+        {
+          "id": "report.daily.methods",
+          "title": "Rekap metode pembayaran: tunai & QRIS sesuai transaksi yang diterapkan (pembayaran tertinjau dikecualikan)",
+          "status": "PASS",
+          "expected": "cash=90000, qris=45000",
+          "actual": "[{\"method\":\"cash\",\"count\":6,\"amount\":90000},{\"method\":\"qris\",\"count\":5,\"amount\":45000}]",
+          "notes": null
+        },
+        {
+          "id": "report.review.excluded",
+          "title": "Pembayaran tertinjau tidak melunasi order & tidak masuk laporan",
+          "status": "PASS",
+          "expected": "review_reason=\"shift sudah ditutup\", status open",
+          "actual": "{\"p8\":[{\"review_reason\":\"shift sudah ditutup\"}],\"st\":[{\"status\":\"open\"}]}",
+          "notes": null
+        },
+        {
+          "id": "report.adjust",
+          "title": "Laporan penyesuaian: void, refund, diskon & totalnya sesuai",
+          "status": "PASS",
+          "expected": "void_count=2 amount=78000; refund_count=3 amount=60000; discount=0",
+          "actual": "{\"void_count\":2,\"void_amount\":78000,\"discount_count\":0,\"discount_amount\":0,\"refund_count\":3,\"refund_amount\":60000}",
+          "notes": null
+        },
+        {
+          "id": "report.crossdate.shiftopen",
+          "title": "Shift lintas hari (D1=2026-12-20) dibuka di perangkat B",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"fd8c02b2-1830-4079-8c5a-3a8e6f5b47be\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "report.crossdate.sale",
+          "title": "Order X1 lunas tunai pada 20 Des 2026 (WIB)",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "[{\"id\":\"2379379c-b198-4798-8f62-bb0e0b468ee3\",\"ok\":true,\"status\":\"applied\"},{\"id\":\"b85069e5-8ba2-49ed-93d8-15f8d0583f0d\",\"ok\":true,\"status\":\"applied\"}]",
+          "notes": null
+        },
+        {
+          "id": "report.crossdate.refund",
+          "title": "Order X1 direfund tunai pada 21 Des 2026 (WIB)",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"415e2578-a4a8-4a7b-95eb-411b30843ed9\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "report.crossdate.shiftclose",
+          "title": "Shift lintas hari ditutup dengan kas 50.000 (kembali ke modal)",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"7e218ca8-99db-4e9d-84c4-d177775bb13a\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "report.crossdate.saleday",
+          "title": "Omzet penjualan tetap di tanggal penjualan (20 Des: kotor 10.000, refund 0, total 10.000)",
+          "status": "PASS",
+          "expected": "gross=10000 refund=0 total=10000 trx=1",
+          "actual": "{\"subtotal\":10000,\"discount\":0,\"service\":0,\"tax\":0,\"rounding\":0,\"gross_total\":10000,\"refund_total\":0,\"total\":10000,\"transactions\":1,\"items_sold\":1,\"avg_per_transaction\":10000}",
+          "notes": null
+        },
+        {
+          "id": "report.crossdate.refundday",
+          "title": "Refund dikurangkan pada tanggal refund (21 Des: kotor 0, refund 10.000, total −10.000)",
+          "status": "PASS",
+          "expected": "gross=0 refund=10000 total=-10000",
+          "actual": "{\"subtotal\":0,\"discount\":0,\"service\":0,\"tax\":0,\"rounding\":0,\"gross_total\":0,\"refund_total\":10000,\"total\":-10000,\"transactions\":0,\"items_sold\":0,\"avg_per_transaction\":0}",
+          "notes": null
+        },
+        {
+          "id": "report.crossdate.refundlist",
+          "title": "Refund 21 Des tercantum dengan order X1 & nominal 10.000",
+          "status": "PASS",
+          "expected": "1 refund X1 = 10000",
+          "actual": "[{\"id\":\"415e2578-a4a8-4a7b-95eb-411b30843ed9\",\"order_id\":\"2379379c-b198-4798-8f62-bb0e0b468ee3\",\"receipt_no\":\"mya68acv479a-23\",\"amount\":10000,\"method\":\"cash\",\"reason\":\"komplain\",\"created_at\":\"2026-12-21T05:00:00.000Z\",\"employee_name\":\"Sari\",\"approved_by_name\":\"Budi\"}]",
+          "notes": null
+        },
+        {
+          "id": "report.crossdate.shift",
+          "title": "Rekap shift lintas hari: penjualan tunai 10.000, refund tunai 10.000, kas seharusnya 50.000, selisih 0",
+          "status": "PASS",
+          "expected": "cash_sales=10000 cash_refund=10000 expected=50000 counted=50000 difference=0",
+          "actual": "{\"id\":\"ac6cf259-01fe-493a-afca-c379054f5c58\",\"outlet_name\":\"Staging E2E mya68acv479a\",\"cashier_name\":\"Sari\",\"opened_at\":\"2026-12-20T02:00:00.000Z\",\"closed_at\":\"2026-12-21T11:00:00.000Z\",\"opening_cash\":50000,\"total_sales\":10000,\"cash_sales\":10000,\"cash_in\":0,\"cash_out\":0,\"non_cash_sales\":0,\"refund_total\":10000,\"cash_refund\":10000,\"payment_count\":1,\"transaction_count\":1,\"expected_cash\":50000,\"counted_cash\":50000,\"difference\":0}",
+          "notes": null
+        },
+        {
+          "id": "report.recent",
+          "title": "Transaksi terbaru memuat order lunas terkini dan tidak memuat order refunded/void",
+          "status": "PASS",
+          "expected": "P1 ada; R1/R3 (refunded) tidak ada",
+          "actual": "6",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "id": "sync",
+      "title": "Sinkronisasi Offline & Dua Perangkat",
+      "goal": "Antrean offline, kirim ulang, payload bentrok, konkurensi, koneksi terputus.",
+      "cases": [
+        {
+          "id": "sync.shift.open",
+          "title": "Shift S2 dibuka di perangkat A untuk fase sinkronisasi",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"e1fa4133-500f-40f9-b6bd-5befd1aec71e\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "sync.online",
+          "title": "Perangkat A online: order B1 + pembayaran diterapkan",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "[{\"id\":\"abfdacc9-1485-4f3a-ac34-753bb4b3ed4d\",\"ok\":true,\"status\":\"applied\"},{\"id\":\"c056f0e4-4fa5-4054-91ed-7d152a1f363a\",\"ok\":true,\"status\":\"applied\"}]",
+          "notes": null
+        },
+        {
+          "id": "sync.offline.batch",
+          "title": "Antrean offline (order + bayar) dari perangkat A diterapkan berurutan dalam satu batch",
+          "status": "PASS",
+          "expected": "applied, applied",
+          "actual": "[{\"id\":\"328c3d5f-9f48-4012-870f-bcfd18abb0cc\",\"ok\":true,\"status\":\"applied\"},{\"id\":\"cbeb49a9-5b29-489a-a2d1-8e5c46346348\",\"ok\":true,\"status\":\"applied\"}]",
+          "notes": null
+        },
+        {
+          "id": "sync.sharedstate",
+          "title": "Order dari perangkat A bisa dibayar perangkat B (state bersama)",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"7c084515-1762-44f3-a995-62ac90b79cfb\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "sync.pull.stock",
+          "title": "Perangkat B menarik data: stok bahan sudah mencerminkan penjualan offline perangkat A",
+          "status": "PASS",
+          "expected": "biji=99781, susu=48400",
+          "actual": "biji=99781, susu=48400",
+          "notes": null
+        },
+        {
+          "id": "sync.pull.master",
+          "title": "Pull memuat master terbaru (harga modifier 6.000, resep, grup produk) dan PIN tidak terbuka",
+          "status": "PASS",
+          "expected": "price=6000, recipes=3 (Kopi 1 + Teh 2), modifierRecipes=1, productGroups=5, tanpa PIN plaintext",
+          "actual": "{\"price\":6000,\"recipes\":3,\"modifierRecipes\":1,\"productGroups\":5,\"emp\":[[\"id\",\"name\",\"role\",\"active\",\"pin_hash\"],[\"id\",\"name\",\"role\",\"active\",\"pin_hash\"]]}",
+          "notes": null
+        },
+        {
+          "id": "sync.concurrent.pay",
+          "title": "Dua perangkat membayar order yang sama bersamaan: hanya satu pembayaran berlaku, kelebihan masuk Perlu Ditinjau (bukan dobel)",
+          "status": "PASS",
+          "expected": "1 pembayaran berlaku (10.000); sisanya ditolak atau tertinjau",
+          "actual": "{\"results\":[{\"id\":\"fa78149b-be53-40dc-9dbf-481024088b63\",\"ok\":true,\"status\":\"applied\"},{\"id\":\"fee5544e-703c-4967-b221-eb4fb676d6d4\",\"ok\":true,\"status\":\"applied\"}],\"rows\":[{\"review_reason\":null,\"amount\":10000},{\"review_reason\":\"order sudah dibayar lunas\",\"amount\":10000}]}",
+          "notes": null
+        },
+        {
+          "id": "sync.concurrent.dup",
+          "title": "Operasi id sama dikirim bersamaan: diterapkan sekali, sisanya duplikat (bukan gagal)",
+          "status": "PASS",
+          "expected": "1 applied, 1 duplicate",
+          "actual": "[{\"id\":\"bd8125fa-7669-4739-972e-c293f5d07d92\",\"ok\":true,\"status\":\"duplicate\"},{\"id\":\"bd8125fa-7669-4739-972e-c293f5d07d92\",\"ok\":true,\"status\":\"applied\"}]",
+          "notes": null
+        },
+        {
+          "id": "sync.dup.storage",
+          "title": "Satu baris pembayaran & satu baris sync_ops (dengan payload_hash) untuk operasi ganda",
+          "status": "PASS",
+          "expected": "payment=1, payload_hash=64 hex",
+          "actual": "{\"cnt\":{\"n\":1},\"hash\":\"d5fd35f2\"}",
+          "notes": null
+        },
+        {
+          "id": "sync.drop.retry",
+          "title": "Koneksi terputus di tengah push lalu dikirim ulang: hasil akhir tetap satu pembayaran (applied/duplicate)",
+          "status": "PASS",
+          "expected": "retry ok (applied/duplicate)",
+          "actual": "{\"aborted\":\"timeout/abort\",\"retry\":{\"id\":\"79b90549-8e80-4747-9110-82950b7ea700\",\"ok\":true,\"status\":\"duplicate\"}}",
+          "notes": null
+        },
+        {
+          "id": "sync.drop.db",
+          "title": "Tidak ada pembayaran ganda setelah kirim ulang pasca-koneksi putus",
+          "status": "PASS",
+          "expected": "payment=1, paid",
+          "actual": "{\"cnt\":{\"n\":1},\"st\":{\"status\":\"paid\"}}",
+          "notes": null
+        },
+        {
+          "id": "sync.replay",
+          "title": "Mengirim ulang batch sukses: semua hasil duplicate, tidak ada efek ganda",
+          "status": "PASS",
+          "expected": "duplicate, duplicate",
+          "actual": "[{\"id\":\"328c3d5f-9f48-4012-870f-bcfd18abb0cc\",\"ok\":true,\"status\":\"duplicate\"},{\"id\":\"cbeb49a9-5b29-489a-a2d1-8e5c46346348\",\"ok\":true,\"status\":\"duplicate\"}]",
+          "notes": null
+        },
+        {
+          "id": "sync.conflict",
+          "title": "UUID operasi sama dengan payload berbeda ditolak sebagai konflik (retry:false)",
+          "status": "PASS",
+          "expected": "ok:false, retry:false, \"konflik: op id sudah dipakai untuk payload yang berbeda\"",
+          "actual": "{\"id\":\"328c3d5f-9f48-4012-870f-bcfd18abb0cc\",\"ok\":false,\"error\":\"konflik: op id sudah dipakai untuk payload yang berbeda\",\"retry\":false}",
+          "notes": null
+        },
+        {
+          "id": "sync.conflict.unchanged",
+          "title": "Payload bentrok tidak mengubah order (total tetap 20.000)",
+          "status": "PASS",
+          "expected": "total=20000",
+          "actual": "{\"total\":20000}",
+          "notes": null
+        },
+        {
+          "id": "sync.stock.final",
+          "title": "Stok akhir setelah seluruh skenario sinkronisasi sesuai",
+          "status": "PASS",
+          "expected": "biji=99766, susu=48100",
+          "actual": "biji=99766, susu=48100",
+          "notes": "akumulasi seluruh penjualan offline & online"
+        },
+        {
+          "id": "sync.shift.close",
+          "title": "Shift S2 ditutup dengan kas sesuai (90.000)",
+          "status": "PASS",
+          "expected": "applied",
+          "actual": "{\"id\":\"f78b1911-b13f-408a-bb18-168215f13373\",\"ok\":true,\"status\":\"applied\"}",
+          "notes": null
+        },
+        {
+          "id": "sync.shift.report",
+          "title": "Rekap shift S2: tunai 40.000 (B1, B2, B5), non-tunai 30.000 (B3, B4, B6), kas seharusnya 90.000, selisih 0",
+          "status": "PASS",
+          "expected": "cash=40000 non_cash=30000 total=70000 expected=90000 difference=0",
+          "actual": "{\"cash_sales\":40000,\"non_cash_sales\":30000,\"total_sales\":70000,\"expected_cash\":90000,\"difference\":0}",
+          "notes": null
+        },
+        {
+          "id": "report.daily.after-sync",
+          "title": "Laporan harian setelah sinkronisasi: omzet, transaksi, item & refund tetap akurat",
+          "status": "PASS",
+          "expected": "gross=205000 trx=15 items=16 refund=60000 total=145000",
+          "actual": "{\"subtotal\":205000,\"discount\":0,\"service\":0,\"tax\":0,\"rounding\":0,\"gross_total\":205000,\"refund_total\":60000,\"total\":145000,\"transactions\":15,\"items_sold\":16,\"avg_per_transaction\":13667}",
+          "notes": null
+        },
+        {
+          "id": "report.daily.methods-after-sync",
+          "title": "Rekap metode setelah sinkronisasi: tunai & QRIS pas",
+          "status": "PASS",
+          "expected": "cash=130000 qris=75000",
+          "actual": "[{\"method\":\"cash\",\"count\":9,\"amount\":130000},{\"method\":\"qris\",\"count\":8,\"amount\":75000}]",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "title": "Audit Log Owner",
+      "goal": "Jejak audit untuk penyesuaian stok, perubahan harga produk/modifier, dan pajak outlet.",
+      "cases": [
+        {
+          "id": "audit.productprice",
+          "title": "Owner mengubah harga produk Kopi 20.000 → 22.000",
+          "status": "PASS",
+          "expected": "price=22000",
+          "actual": "status=200",
+          "notes": null
+        },
+        {
+          "id": "audit.outlettax",
+          "title": "Owner mengubah pajak outlet 0 → 10%",
+          "status": "PASS",
+          "expected": "tax_bp=1000",
+          "actual": "status=200",
+          "notes": null
+        },
+        {
+          "id": "audit.stock",
+          "title": "Audit penyesuaian stok tercatat dengan pelaku owner & detail qty/alasan",
+          "status": "PASS",
+          "expected": "entri stock.adjust untuk +100000/+50000/−500/+500",
+          "actual": "[{\"qty\":100000,\"reason\":\"stok awal\",\"actor\":\"e2e-mya68acv479a@staging.devoz.id\"},{\"qty\":50000,\"reason\":\"stok awal\",\"actor\":\"e2e-mya68acv479a@staging.devoz.id\"},{\"qty\":-500,\"reason\":\"rusak\",\"actor\":\"e2e-mya68acv479a@staging.devoz.id\"},{\"qty\":500,\"reason\":\"koreksi hitung\",\"actor\":\"e2e-mya68acv479a@staging.devoz.id\"}]",
+          "notes": null
+        },
+        {
+          "id": "audit.modifierprice",
+          "title": "Audit perubahan harga modifier: Jumbo 4.000 → 6.000 oleh owner",
+          "status": "PASS",
+          "expected": "from=4000 to=6000",
+          "actual": "[{\"entity_id\":\"a9059a00-c058-4e2b-9014-3bb537ff05c2\",\"details\":{\"to\":6000,\"from\":4000,\"name\":\"Jumbo\"}}]",
+          "notes": null
+        },
+        {
+          "id": "audit.productprice",
+          "title": "Audit perubahan harga produk: Kopi 20.000 → 22.000 oleh owner",
+          "status": "PASS",
+          "expected": "from=20000 to=22000",
+          "actual": "[{\"details\":{\"to\":22000,\"from\":20000,\"name\":\"Kopi\"}}]",
+          "notes": null
+        },
+        {
+          "id": "audit.outlettax",
+          "title": "Audit perubahan pajak outlet tercatat (tax_bp → 1000)",
+          "status": "PASS",
+          "expected": "tax_bp.to=1000",
+          "actual": "[{\"details\":{\"tax_bp\":{\"to\":1000,\"from\":0},\"tax_inclusive\":{\"to\":false,\"from\":false}}}]",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "id": "unsupported",
+      "title": "Refund Parsial",
+      "goal": "Status dukungan refund sebagian di API saat ini.",
+      "cases": [
+        {
+          "id": "refund.partial",
+          "title": "Refund parsial (sebagian nominal)",
+          "status": "NOT SUPPORTED",
+          "expected": "refund sebagian 5.000",
+          "actual": "API hanya mendukung refund penuh: refund tercatat 10000 (total order 10.000)",
+          "notes": "Payload `amount` diabaikan; refund selalu sebesar total order. Tidak ada alur refund parsial di UI/API."
+        }
+      ]
+    }
+  ]
+}

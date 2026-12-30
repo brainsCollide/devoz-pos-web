@@ -28,7 +28,7 @@ const argValue = (name) => {
 const REPORT_PATH = argValue('--report') || '/tmp/v0-workspace/staging-e2e-report.json';
 
 const RUN = `${Date.now().toString(36)}${randomBytes(2).toString('hex')}`;
-const PASSWORD = `Stg-${randomBytes(9).toString('base64url')}`;
+const PASSWORD = process.env.E2E_PASSWORD || `Stg-${randomBytes(9).toString('base64url')}`;
 const EMAIL = `e2e-${RUN}@staging.devoz.id`;
 
 const suites = [];
