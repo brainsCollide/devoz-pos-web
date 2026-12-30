@@ -1,0 +1,101 @@
+{
+  "checkedAt": "2026-12-30T13:17:31.815Z",
+  "tables": 27,
+  "totalRows": 1692,
+  "mismatches": [],
+  "content": {
+    "tenants": {
+      "equal": true,
+      "rows": 7,
+      "hash": "cc8ec8ded84ff3fe"
+    },
+    "users": {
+      "equal": true,
+      "rows": 7,
+      "hash": "7a43dacf09206346"
+    },
+    "outlets": {
+      "equal": true,
+      "rows": 7,
+      "hash": "185ca1911ffe0755"
+    },
+    "employees": {
+      "equal": true,
+      "rows": 14,
+      "hash": "5f63a4e317860363"
+    },
+    "devices": {
+      "equal": true,
+      "rows": 14,
+      "hash": "c825a48e036cd570"
+    },
+    "products": {
+      "equal": true,
+      "rows": 21,
+      "hash": "4a02f146844a1dfb"
+    },
+    "orders": {
+      "equal": true,
+      "rows": 171,
+      "hash": "45e3adac9a4b9c01"
+    },
+    "order_items": {
+      "equal": true,
+      "rows": 171,
+      "hash": "400910eba8b846b0"
+    },
+    "payments": {
+      "equal": true,
+      "rows": 154,
+      "hash": "65fe929309008414"
+    },
+    "refunds": {
+      "equal": true,
+      "rows": 39,
+      "hash": "3fcae03001678e00"
+    },
+    "shifts": {
+      "equal": true,
+      "rows": 16,
+      "hash": "9679ae65637aeea2"
+    },
+    "stock_movements": {
+      "equal": true,
+      "rows": 353,
+      "hash": "28bc05d971d3ad56"
+    },
+    "audit_logs": {
+      "equal": true,
+      "rows": 49,
+      "hash": "457e3022f4531b24"
+    },
+    "modifiers": {
+      "equal": true,
+      "rows": 34,
+      "hash": "35c1399f060e92c0"
+    },
+    "recipes": {
+      "equal": true,
+      "rows": 21,
+      "hash": "7b4fd6eca4f3ea69"
+    }
+  },
+  "orphans": {
+    "payments→orders": 0,
+    "order_items→orders": 0,
+    "orders→outlets": 0,
+    "refunds→orders": 0
+  },
+  "seq": {
+    "audit_logs": {
+      "max": 49,
+      "last_value": 49,
+      "is_called": true
+    },
+    "stock_movements": {
+      "max": 353,
+      "last_value": 353,
+      "is_called": true
+    }
+  }
+}
